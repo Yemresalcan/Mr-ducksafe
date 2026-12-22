@@ -32,9 +32,9 @@ func NormalizeVersion(raw string) (string, VersionScheme) {
 	if calverRe.MatchString(v) {
 		return v, SchemeCalver
 	}
-	if m := fourPartRe.FindStringSubmatch(v); m != nil {
-		// Dört parça (örn: 120.0.6099.130) — ilk üç parçayı semver olarak kullan
-		return m[1] + "." + m[2] + "." + m[3], SchemeFour
+	if fourPartRe.MatchString(v) {
+		// Son parça korunur: Chrome gibi uygulamalar yamaları orada yayınlar.
+		return v, SchemeFour
 	}
 	if m := semverRe.FindStringSubmatch(v); m != nil {
 		return m[1] + "." + m[2] + "." + m[3], SchemeSemver

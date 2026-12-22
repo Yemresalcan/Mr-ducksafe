@@ -28,6 +28,7 @@ type Vulnerability struct {
 	FixedVersions []string
 	References    []string
 	Published     time.Time
+	KEVAdded      string // date CISA listed it as exploited in the wild, "" if not listed
 }
 
 // Client bir güvenlik açığı veri kaynağını sorgulayan arayüz.
