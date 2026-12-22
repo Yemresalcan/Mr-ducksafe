@@ -9,13 +9,13 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/yemresalcan/mr-ducksafe/internal/config"
+	"github.com/yemresalcan/mr-ducksafe/internal/epss"
 	"github.com/yemresalcan/mr-ducksafe/internal/i18n"
 	"github.com/yemresalcan/mr-ducksafe/internal/matcher"
 	"github.com/yemresalcan/mr-ducksafe/internal/nvd"
 	"github.com/yemresalcan/mr-ducksafe/internal/report"
 	"github.com/yemresalcan/mr-ducksafe/internal/scanengine"
 	"github.com/yemresalcan/mr-ducksafe/internal/scanner"
-	"github.com/yemresalcan/mr-ducksafe/internal/store"
 	"github.com/yemresalcan/mr-ducksafe/internal/tui"
 	"github.com/yemresalcan/mr-ducksafe/internal/vuln"
 )
@@ -27,6 +27,8 @@ var (
 	flagScanDetails       bool
 	flagScanApp           string
 	flagScanOutput        string
+	flagScanRefresh       bool
+	flagScanNoEPSS        bool
 )
 
 // NewScanCmd `mr-ducksafe scan` komutu.
@@ -42,26 +44,24 @@ func NewScanCmd() *cobra.Command {
 	c.Flags().BoolVar(&flagScanDetails, "details", false, i18n.T("flag.details"))
 	c.Flags().StringVar(&flagScanApp, "app", "", i18n.T("flag.app"))
 	c.Flags().StringVarP(&flagScanOutput, "output", "o", "", i18n.T("flag.output"))
+	c.Flags().BoolVar(&flagScanRefresh, "refresh", false, i18n.T("flag.refresh"))
+	c.Flags().BoolVar(&flagScanNoEPSS, "no-epss", false, i18n.T("flag.noepss"))
 	return c
 }
 
 func runScan(cmd *cobra.Command, _ []string) error {
+	// A typo here would otherwise make a CI check pass forever.
+	if _, ok := failRank[flagScanFailOn]; !ok && flagScanFailOn != "" {
+		return fmt.Errorf(i18n.T("scan.err.failon"), flagScanFailOn)
+	}
 	ctx := cmd.Context()
 	if ctx == nil {
 		ctx = context.Background()
 	}
 
-	dbPath := flagDBPath
-	if dbPath == "" {
-		p, err := config.DBPath()
-		if err != nil {
-			return err
-		}
-		dbPath = p
-	}
-	st, err := store.OpenSQLite("file:" + dbPath + "?_journal=WAL&_fk=1")
+	st, err := openStore()
 	if err != nil {
-		return fmt.Errorf(i18n.T("err.opendb"), err)
+		return err
 	}
 	defer st.Close()
 
@@ -81,7 +81,12 @@ func runScan(cmd *cobra.Command, _ []string) error {
 		}
 	}
 
-	nvdClient := nvd.NewClient()
+	cacheDir, err := config.CacheDir()
+	if err != nil {
+		return err
+	}
+	nvdClient := nvd.NewClient().WithCache(cacheDir)
+	nvdClient.Refresh = flagScanRefresh
 	if !nvdClient.HasAPIKey() {
 		fmt.Fprintln(stderr,
 			i18n.T("scan.tip.nokey"))
@@ -91,6 +96,11 @@ func runScan(cmd *cobra.Command, _ []string) error {
 	vulnClient := vuln.NewCachedClient(nvdClient)
 
 	eng := scanengine.New(sc, m, vulnClient, st)
+	if !flagScanNoEPSS {
+		scores := epss.NewClient(cacheDir)
+		scores.Refresh = flagScanRefresh
+		eng.EPSS = scores
+	}
 	result, err := runWithProgress(ctx, eng, stderr, tty)
 	if err != nil {
 		fmt.Fprintln(stderr, i18n.T("scan.failed"), err)
@@ -119,6 +129,9 @@ func runScan(cmd *cobra.Command, _ []string) error {
 
 	if shouldFail(result, flagScanFailOn) {
 		exitFunc(1)
+	} else if flagScanFailOn != "" && len(result.Incomplete()) > 0 {
+		// Below the threshold, but only as far as we could look.
+		exitFunc(2)
 	}
 	return nil
 }
@@ -164,17 +177,20 @@ func runWithProgress(ctx context.Context, eng *scanengine.Engine, w io.Writer, t
 	return result, runErr
 }
 
+// failRank holds the --fail-on values. "kev" only counts CVEs that are known
+// to be exploited, whatever their severity.
+var failRank = map[string]int{"low": 1, "medium": 2, "high": 3, "critical": 4, "kev": 5}
+
 func shouldFail(r *scanengine.ScanResult, threshold string) bool {
 	if threshold == "" {
 		return false
 	}
-	rank := map[string]int{"low": 1, "medium": 2, "high": 3, "critical": 4}
-	thr, ok := rank[threshold]
-	if !ok {
-		return false
-	}
 	for _, f := range r.Findings {
-		if rank[f.Severity] >= thr {
+		if threshold == "kev" {
+			if f.KEVAdded != "" {
+				return true
+			}
+		} else if failRank[f.Severity] >= failRank[threshold] {
 			return true
 		}
 	}

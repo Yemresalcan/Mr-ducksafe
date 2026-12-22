@@ -51,8 +51,10 @@ mappings:
     publisher: "Notepad++ Team"
     identifier:
       type: cpe
-      value: "cpe:2.3:a:notepad-plus-plus:notepad-plus-plus"
+      value: "cpe:2.3:a:notepad-plus-plus:notepad\\+\\+"
     version_normalize: "semver"
+    winget_id: "Notepad++.Notepad++"
+    update_url: "https://notepad-plus-plus.org/downloads/"
 
   - registry_name_pattern: "^Adobe Acrobat Reader.*"
     publisher: "Adobe"
@@ -88,46 +90,11 @@ mappings:
     winget_id: "Git.Git"
     update_url: "https://git-scm.com/"
 
-  - registry_name_pattern: "^Microsoft Office.*"
-    publisher: "Microsoft Corporation"
-    identifier:
-      type: cpe
-      value: "cpe:2.3:a:microsoft:office"
-    version_normalize: "fourpart"
-
-  - registry_name_pattern: "^Java(\\(TM\\))? \\d+ Update.*"
-    publisher: "Oracle"
-    identifier:
-      type: cpe
-      value: "cpe:2.3:a:oracle:jre"
-    version_normalize: "fourpart"
-
-  - registry_name_pattern: "^Java SE Development Kit.*"
-    publisher: "Oracle"
-    identifier:
-      type: cpe
-      value: "cpe:2.3:a:oracle:jdk"
-    version_normalize: "fourpart"
-
-  - registry_name_pattern: "^OBS Studio.*"
-    publisher: "OBS Project"
-    identifier:
-      type: cpe
-      value: "cpe:2.3:a:obsproject:obs_studio"
-    version_normalize: "semver"
-
   - registry_name: "Discord"
     publisher: "Discord Inc."
     identifier:
       type: cpe
       value: "cpe:2.3:a:discord:discord"
-    version_normalize: "semver"
-
-  - registry_name: "Slack"
-    publisher: "Slack Technologies, Inc."
-    identifier:
-      type: cpe
-      value: "cpe:2.3:a:slack:slack"
     version_normalize: "semver"
 
   - registry_name_pattern: "^Zoom.*"
@@ -151,7 +118,7 @@ mappings:
       value: "cpe:2.3:a:putty:putty"
     version_normalize: "semver"
 
-  - registry_name_pattern: "^FileZilla Client.*"
+  - registry_name_pattern: "^FileZilla (Client )?\\d.*"
     publisher: "Tim Kosse"
     identifier:
       type: cpe
@@ -205,6 +172,8 @@ mappings:
       type: cpe
       value: "cpe:2.3:a:docker:desktop"
     version_normalize: "semver"
+    winget_id: "Docker.DockerDesktop"
+    update_url: "https://www.docker.com/products/docker-desktop/"
 
   - registry_name_pattern: "^TeamViewer.*"
     publisher: "TeamViewer"
@@ -234,7 +203,7 @@ mappings:
       value: "cpe:2.3:a:valvesoftware:steam"
     version_normalize: "semver"
 
-  - registry_name_pattern: "^Microsoft Teams.*"
+  - registry_name_pattern: "^Microsoft Teams( classic| \\(.*)?$"
     publisher: "Microsoft Corporation"
     identifier:
       type: cpe
@@ -325,13 +294,6 @@ mappings:
       value: "cpe:2.3:a:brave:browser"
     version_normalize: "semver"
 
-  - registry_name_pattern: "^Vivaldi.*"
-    publisher: "Vivaldi Technologies"
-    identifier:
-      type: cpe
-      value: "cpe:2.3:a:vivaldi:vivaldi"
-    version_normalize: "semver"
-
   - registry_name_pattern: "^WinSCP.*"
     publisher: "Martin Prikryl"
     identifier:
@@ -371,5 +333,59 @@ mappings:
     publisher: "Oracle Corporation"
     identifier:
       type: cpe
-      value: "cpe:2.3:a:mysql:workbench"
+      value: "cpe:2.3:a:oracle:mysql_workbench"
     version_normalize: "semver"
+
+  - registry_name_pattern: "^Go Programming Language .*"
+    publisher: "https://go.dev"
+    identifier:
+      type: cpe
+      value: "cpe:2.3:a:golang:go"
+    version_normalize: "semver"
+    winget_id: "GoLang.Go"
+    update_url: "https://go.dev/dl/"
+
+  - registry_name_pattern: "^Cursor( \\(User\\))?$"
+    publisher: "Anysphere"
+    identifier:
+      type: cpe
+      value: "cpe:2.3:a:anysphere:cursor"
+    version_normalize: "semver"
+    winget_id: "Anysphere.Cursor"
+    update_url: "https://cursor.com/downloads"
+
+  - registry_name: "GitHub CLI"
+    publisher: "GitHub, Inc."
+    identifier:
+      type: cpe
+      value: "cpe:2.3:a:github:cli"
+    version_normalize: "semver"
+    winget_id: "GitHub.cli"
+    update_url: "https://cli.github.com/"
+
+  - registry_name: "iTunes"
+    publisher: "Apple Inc."
+    identifier:
+      type: cpe
+      value: "cpe:2.3:a:apple:itunes"
+    version_normalize: "fourpart"
+    winget_id: "Apple.iTunes"
+    update_url: "https://www.apple.com/itunes/"
+
+  - registry_name_pattern: "^Foxit PDF Reader.*"
+    publisher: "Foxit Software Inc."
+    identifier:
+      type: cpe
+      value: "cpe:2.3:a:foxit:pdf_reader"
+    version_normalize: "fourpart"
+    winget_id: "Foxit.FoxitReader"
+    update_url: "https://www.foxit.com/pdf-reader/"
+
+  - registry_name_pattern: "^IrfanView.*"
+    publisher: "Irfan Skiljan"
+    identifier:
+      type: cpe
+      value: "cpe:2.3:a:irfanview:irfanview"
+    version_normalize: "semver"
+    winget_id: "IrfanSkiljan.IrfanView"
+    update_url: "https://www.irfanview.com/"

@@ -8,10 +8,11 @@ import (
 	"github.com/yemresalcan/mr-ducksafe/internal/i18n"
 )
 
-// Urgency severity'ye göre aciliyet çerçevesi döner.
+// Urgency aciliyet cümlesini döner. level bir severity ya da priority.Level'in
+// "exploited" / "likely" değeridir.
 func Urgency(severity string) string {
 	switch strings.ToLower(severity) {
-	case "critical", "high", "medium", "low":
+	case "exploited", "likely", "critical", "high", "medium", "low":
 		return i18n.T("urg." + strings.ToLower(severity))
 	default:
 		return i18n.T("urg.unknown")

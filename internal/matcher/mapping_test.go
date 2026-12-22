@@ -46,6 +46,21 @@ func TestMappingMatcher_Match(t *testing.T) {
 			wantSubst: "mozilla:firefox",
 		},
 		{
+			name:     "FileZilla installer name",
+			app:      scanner.InstalledApp{Name: "FileZilla 3.69.3", Version: "3.69.3"},
+			wantType: IdentifierTypeCPE, wantConf: ConfidenceHigh, wantSubst: "filezilla_client",
+		},
+		{
+			name:     "Notepad++",
+			app:      scanner.InstalledApp{Name: "Notepad++ (64-bit x64)", Version: "8.7.1"},
+			wantType: IdentifierTypeCPE, wantConf: ConfidenceHigh, wantSubst: `notepad\+\+`,
+		},
+		{
+			name:     "Teams add-in is not Teams",
+			app:      scanner.InstalledApp{Name: "Microsoft Teams Meeting Add-in for Microsoft Office", Version: "1.25.28902"},
+			wantConf: ConfidenceNone,
+		},
+		{
 			name:     "Bilinmeyen app",
 			app:      scanner.InstalledApp{Name: "Some Random Tool", Version: "1.0", Publisher: "Nobody"},
 			wantConf: ConfidenceNone,

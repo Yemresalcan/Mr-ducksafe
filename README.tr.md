@@ -37,18 +37,19 @@ Videolar İngilizce seslendirmeli ve İngilizce ekran yazılıdır (terminal sah
 
 ## Neden?
 
-Bilgisayarındaki Adobe Acrobat, Chrome, Office, Java... bunların **eski sürümlerinde** ciddi güvenlik açıkları var. Kimse manuel takip etmek istemez. `mr-ducksafe` bunu otomatikleştirir:
+Bilgisayarındaki Adobe Acrobat, Chrome, Firefox, Node.js... bunların **eski sürümlerinde** ciddi güvenlik açıkları var. Kimse manuel takip etmek istemez. `mr-ducksafe` bunu otomatikleştirir:
 
 - 🔍 **Tek `.exe`** — kurulum, runtime, hesap yok
 - 🌐 **Doğru veri kaynağı:** [NVD CVE API 2.0](https://nvd.nist.gov/) (resmi, CPE tabanlı, masaüstü için ideal)
-- 📊 **Rehberli özet:** uygulama bazında gruplu, severity'ye göre sıralı
+- 📊 **Rehberli özet:** uygulama bazında gruplu, en acil olan üstte
+- 🔥 **Gerçek aciliyet:** saldırganların zaten kullandığı ([CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog)) veya yakında kullanması olası ([EPSS](https://www.first.org/epss/)) açıklar önce gelir
 - 🧠 **İnsan dilinde risk:** "Use-after-free in XSLT" değil → "bellek hatası yoluyla uygulama ele geçirilebilir"
 - 🛠️ **Aksiyon odaklı:** her bulgu için `winget upgrade` veya güncelleme linki
-- 🗂️ **Lokal geçmiş:** her tarama SQLite'a yazılır, `history` ile erişilir
+- 🗂️ **Lokal geçmiş:** her tarama SQLite'a yazılır, `history` ile erişilir, `diff` ile karşılaştırılır
 - ⚙️ **CI dostu:** `--format=json`, `--output FILE`, `--fail-on=high`, `NO_COLOR` desteği
-- 🔒 **Gizlilik:** tarama tamamen lokal; sadece anonim `{vendor, product, version}` NVD'ye gider
+- 🔒 **Gizlilik:** tarama tamamen lokal; NVD'ye sadece `vendor:product` adı gider, sürümlerin gitmez
 
-**Platform:** Windows. Linux/macOS v0.2'de planlanıyor.
+**Platform:** Windows. Linux/macOS ileride gelebilir.
 
 ---
 
@@ -65,17 +66,17 @@ Bilgisayarındaki Adobe Acrobat, Chrome, Office, Java... bunların **eski sürü
 
 1. **Tara** — `HKLM`/`HKCU` Uninstall anahtarlarından kurulu yazılımların adı, sürümü ve yayıncısı okunur.
 2. **Eşleştir** — Her program, [`mappings.yaml`](internal/matcher/data/mappings.yaml) içindeki kurallarla (tam ad veya regex) bir **CPE** kimliğine bağlanır. Eşleşmeyenler `--show-unmatched` ile görülebilir.
-3. **Sorgula** — Eşleşen her CPE için NVD'ye istek atılır; CVE'lerin etkilenen sürüm aralıkları kurulu sürümle karşılaştırılır.
-4. **Açıkla** — Bulgular uygulama bazında gruplanır, en ciddi olan üstte olacak şekilde sıralanır; her grup için aciliyet, sade dilde risk ve çözüm komutu üretilir.
+3. **Sorgula** — Eşleşen her CPE'nin bütün NVD kayıtları indirilir; CVE'lerin etkilenen sürüm aralıkları kurulu sürümle karşılaştırılır.
+4. **Açıkla** — Bulgular uygulama bazında gruplanır, en acil olan üstte olacak şekilde sıralanır (sömürüldüğü bilinen → sömürülmesi olası → severity); her grup için aciliyet, sade dilde risk ve çözüm komutu üretilir.
 
 ### Hız ve rate limit
 
 | | İstek limiti (NVD) | Tipik tarama (~20 eşleşme) |
 |---|---|---|
-| `NVD_API_KEY` yok | 5 istek / 30 sn (~6 sn aralık) | ~2 dakika |
+| `NVD_API_KEY` yok | 5 istek / 30 sn (~6 sn aralık) | 2–4 dakika |
 | `NVD_API_KEY` var | 50 istek / 30 sn (~0.7 sn aralık) | ~15–20 saniye |
 
-Aynı `{CPE, sürüm}` sorgusu tek tarama içinde tekrar atılmaz (bellek içi cache).
+Chrome gibi büyük ürünler birkaç istek gerektirir. Sonuçlar 24 saat diskte tutulur (`~/.mr-ducksafe/cache`), sonraki tarama yaklaşık bir saniye sürer; `--refresh` güncel veriyi indirir.
 
 ---
 
@@ -153,6 +154,8 @@ mr-ducksafe scan --details             # tüm CVE tablosu
 mr-ducksafe scan --app "Chrome"        # sadece Chrome
 mr-ducksafe scan -o report.json --format=json  # CI/script için dosyaya yaz
 mr-ducksafe scan --fail-on=high        # high+ bulgu → exit 1 (CI)
+mr-ducksafe scan --fail-on=kev         # yalnızca sömürüldüğü bilinen açıkta exit 1
+mr-ducksafe diff                       # önceki taramadan beri ne değişti
 mr-ducksafe history                    # geçmiş tarama kayıtları
 mr-ducksafe prune --older-than=30d     # eski kayıtları sil
 ```
@@ -161,46 +164,37 @@ mr-ducksafe prune --older-than=30d     # eski kayıtları sil
 
 ## Örnek Çıktı
 
+Temsili çıktı; senin uygulamaların ve sayıların farklı olacaktır.
+
 ```
-mr-ducksafe — güncellenmesi gereken 14 yazılım (521 açık)
+mr-ducksafe — güncellenmesi gereken 3 yazılım (467 açık)
 
-  KRIT  Google Chrome  148.0.7778.179
-          1 kritik · 1 yüksek · 6 orta · 4 düşük
-          Aciliyet: Acilen güncelle — aktif sömürülebilir.
-          Risk:     Bellek hatası yoluyla uygulama ele geçirilebilir.
-          Çözüm:    winget upgrade --id Google.Chrome
-
-  KRIT  AnyDesk  ad 9.6.1
-          3 kritik · 6 yüksek · 1 orta
-          Aciliyet: Acilen güncelle — aktif sömürülebilir.
-          Risk:     Uzaktan, internet üzerinden bilgisayarınızda kod çalıştırılabilir.
-          Çözüm:    Uygulamayı en son sürüme güncelleyin.
-
-  KRIT  Microsoft OneDrive  26.078.0426.0002
-          1 kritik · 6 yüksek · 2 orta
-          Aciliyet: Acilen güncelle — aktif sömürülebilir.
-          Risk:     Saldırgan sistemdeki yetkilerini yükseltebilir.
-          Çözüm:    Uygulamayı en son sürüme güncelleyin.
-
-  KRIT  Node.js  22.17.0
-          1 kritik · 3 yüksek · 1 orta
-          Aciliyet: Acilen güncelle — aktif sömürülebilir.
-          Risk:     Uzaktan, internet üzerinden bilgisayarınızda kod çalıştırılabilir.
-          Çözüm:    winget upgrade --id OpenJS.NodeJS
-
-  YÜKS  Adobe Acrobat Reader DC - Turkish  20.012.20043
-          247 yüksek · 135 orta · 27 düşük
-          Aciliyet: Yakında güncelle — ciddi risk.
+  YÜKS  Adobe Acrobat Reader DC  20.012.20043
+          279 yüksek · 151 orta · 27 düşük
+          Aciliyet: Hemen güncelle — saldırganlar bunu zaten kullanıyor.
+          Sömürü:   saldırılarda kullanılıyor: CVE-2021-21017, CVE-2023-21608, CVE-2021-28550 +2
           Risk:     Uzaktan, internet üzerinden bilgisayarınızda kod çalıştırılabilir.
           Çözüm:    winget upgrade --id Adobe.Acrobat.Reader.64-bit
 
-  ...
+  YÜKS  Git  2.50.0
+          1 yüksek
+          Aciliyet: Hemen güncelle — saldırganlar bunu zaten kullanıyor.
+          Sömürü:   saldırılarda kullanılıyor: CVE-2025-48384
+          Risk:     Bu sürümde ciddi güvenlik açıkları var; saldırgan sisteminize zarar verebilir.
+          Çözüm:    winget upgrade --id Git.Git
+
+  KRIT  Mozilla Firefox (x64 tr)  160.0
+          2 kritik · 5 yüksek · 2 orta
+          Aciliyet: Acilen güncelle — kritik risk.
+          Risk:     Bellek hatası yoluyla uygulama ele geçirilebilir.
+          Çözüm:    winget upgrade --id Mozilla.Firefox
 
   Detay:  mr-ducksafe scan --details        (tüm CVE listesi)
           mr-ducksafe scan --app "<isim>"   (tek uygulama)
+  Tanınmayan 122 program daha var, kontrol edilmedi (--show-unmatched).
 ```
 
-> **Eski Adobe Acrobat'ın 409 açığının çoğu gerçektir** — 2020 sürümünden beri güncellenmediği için. Araç tam da bunu yakalamalı.
+Bir uygulama sorgulanamazsa (NVD hatası, okunamayan sürüm) rapor onu temiz saymaz, "kontrol edilemedi" diye listeler.
 
 ---
 
@@ -216,9 +210,11 @@ Kurulu yazılımları tarayıp CVE raporu üret
 Flags:
       --app string       sadece adı bu metni içeren uygulamayı göster
       --details          özet yerine tüm CVE'leri tablo halinde göster
-      --fail-on string   eşik aşıldığında exit 1: critical | high | medium | low
+      --fail-on string   eşik aşıldığında exit 1: kev | critical | high | medium | low
       --format string    çıktı formatı: table | json | markdown (default "table")
   -o, --output string    raporu bu dosyaya yaz (varsayılan: stdout)
+      --no-epss          sömürülme olasılığı puanlarını (EPSS) indirme
+      --refresh          24 saatlik önbellek yerine güncel veriyi indir
       --show-unmatched   eşleştirilemeyen yazılımları da göster
 ```
 
@@ -232,6 +228,32 @@ ID  Tarih                Durum    Süre  Bulgu
 11  2026-06-02 09:14:22  success  21s   519
 10  2026-06-01 18:02:11  failed   4s    -
 ```
+
+### `diff` — ne değişti?
+
+```
+$ mr-ducksafe diff            # son iki tarama; ya da: mr-ducksafe diff <eski-id> <yeni-id>
+
+Tarama #12 (2026-12-15 09:14) → #13 (2026-12-22 09:12)
+
++ 1 yeni
+    GitHub CLI 2.86.0: CVE-2026-48501
+
+✓ 1 kapandı
+    Git 2.50.0: CVE-2025-48384 KEV
+
+457 hâlâ açık
+```
+
+Kaldırılan veya taramalardan birinde kontrol edilemeyen uygulamalar ayrı listelenir, "kapandı" sayılmaz. v0.1 ile yapılmış taramalar karşılaştırılamaz.
+
+### `mapping check` — mapping dosyasını doğrula
+
+```sh
+mr-ducksafe mapping check internal/matcher/data/mappings.yaml --online
+```
+
+Katkıcılar için: `mappings.yaml` içindeki hataları bulur; `--online` her CPE'nin NVD'de bulunduğunu da kontrol eder.
 
 ### `prune` — eski kayıtları sil
 
@@ -262,15 +284,16 @@ mr-ducksafe v0.1.0
 |---|---|
 | 0 | Başarılı, `--fail-on` eşiği aşılmadı |
 | 1 | Eşik aşıldı (`--fail-on`) veya CLI hatası |
-| 2 | Tarama hatası (NVD erişilemedi, scanner başarısız) |
+| 2 | Tarama hatası (NVD erişilemedi, scanner başarısız) veya `--fail-on` verildi ama bazı uygulamalar kontrol edilemedi |
 
 ---
 
 ## Gizlilik
 
 - Tarama tamamen **lokal**.
-- NVD'ye giden tek istek: `GET ?virtualMatchString=cpe:2.3:a:vendor:product` (HTTPS).
-- Makine adı, kullanıcı bilgisi, IP **içermez**.
+- NVD'ye yalnızca ürün adı gider: `GET ?virtualMatchString=cpe:2.3:a:vendor:product` (HTTPS). Sürümler senin bilgisayarında karşılaştırılır.
+- EPSS puanları bütün CVE'leri içeren tek bir herkese açık dosya olarak indirilir; hangilerinin seni ilgilendirdiğini kimse öğrenmez. `--no-epss` ile kapatılır.
+- İstekler makine adı, kullanıcı bilgisi, IP **içermez**.
 - Sonuçlar `~/.mr-ducksafe/mr-ducksafe.db` içinde lokal SQLite'ta.
 - Hiçbir telemetri yok.
 
@@ -279,7 +302,7 @@ mr-ducksafe v0.1.0
 ## Mimari (özet)
 
 ```
-cmd/mr-ducksafe ──► internal/cmd (Cobra: scan/history/prune/version)
+cmd/mr-ducksafe ──► internal/cmd (Cobra: scan/diff/history/prune/...)
                          │
                          ▼
                   internal/scanengine ──► orkestrasyon (goroutine + semaphore)
@@ -292,6 +315,9 @@ cmd/mr-ducksafe ──► internal/cmd (Cobra: scan/history/prune/version)
                                        ├─ nvd       (~/.mr-ducksafe/...)
                                        └─ osv
 
+                  internal/epss    ──► sömürülme olasılığı puanları
+                  internal/priority ─► sömürülen → olası → severity
+                  internal/diff    ──► iki taramayı karşılaştırma
                   internal/report  ──► table | json | markdown | özet
                   internal/advice  ──► severity + keyword → risk metni
                   internal/tui     ──► banner + spinner
@@ -343,10 +369,12 @@ jobs:
   "findings": [
     {
       "appName": "Google Chrome",
-      "appVersion": "148.0.7778.217",
-      "cveId": "CVE-2013-6647",
+      "appVersion": "148.0.7778.179",
+      "cveId": "CVE-2026-13798",
       "severity": "critical",
-      "summary": "A use-after-free in AnimationController::endAnimationUpdate in Google Chrome ..."
+      "fixedVersion": "150.0.7871.46",
+      "epss": 0.00443,
+      "summary": "Heap buffer overflow in Chromecast in Google Chrome ..."
     }
   ],
   "unmatched": [
@@ -357,6 +385,8 @@ jobs:
 
 - `severity`: `critical` · `high` · `medium` · `low` (· `unknown`)
 - `fixedVersion` ve `references` yalnızca veri kaynağı bu bilgiyi verdiğinde bulunur (boşsa alan hiç yazılmaz).
+- `kevAdded` (tarih) yalnızca CISA açığı sömürülüyor diye listelediyse bulunur; `epss` sömürülme olasılığıdır (0–1).
+- `incomplete` kontrol edilemeyen uygulamaları listeler: sonuçları temiz değil, bilinmiyor.
 - `warnings` yalnızca kısmi hatalarda (örn. tek bir NVD isteği başarısız olduğunda) bulunur.
 - `--format=markdown` ise PR yorumu / wiki için hazır bir tablo üretir.
 
@@ -369,12 +399,12 @@ jobs:
 
 | Kategori | Uygulamalar |
 |---|---|
-| Tarayıcılar | Google Chrome · Mozilla Firefox · Microsoft Edge · Opera · Brave · Vivaldi |
-| Ofis, PDF, e-posta | Microsoft Office · Adobe Acrobat Reader · LibreOffice · Thunderbird |
-| Geliştirici araçları | Python 3 · Node.js · Git · Java (JRE) · Java SE Development Kit · Visual Studio Code · IntelliJ IDEA · PyCharm · GoLand · WebStorm · Docker Desktop · Postman · MySQL Workbench · OpenSSL |
-| İletişim ve bulut | Discord · Slack · Zoom · Microsoft Teams · Microsoft OneDrive |
+| Tarayıcılar | Google Chrome · Mozilla Firefox · Microsoft Edge · Opera · Brave |
+| Ofis, PDF, e-posta | Adobe Acrobat Reader · Foxit PDF Reader · LibreOffice · Thunderbird |
+| Geliştirici araçları | Python 3 · Node.js · Git · GitHub CLI · Go · Cursor · Visual Studio Code · IntelliJ IDEA · PyCharm · GoLand · WebStorm · Docker Desktop · Postman · MySQL Workbench · OpenSSL |
+| İletişim ve bulut | Discord · Zoom · Microsoft Teams · Microsoft OneDrive |
 | Uzak erişim, ağ, dosya transferi | TeamViewer · AnyDesk · PuTTY · FileZilla Client · WinSCP · Wireshark · OpenVPN |
-| Medya ve tasarım | VLC media player · OBS Studio · Spotify · Steam · Adobe Photoshop · Adobe Illustrator · Adobe Premiere Pro · GIMP · Inkscape · Blender · Audacity |
+| Medya ve tasarım | VLC media player · iTunes · IrfanView · Spotify · Steam · Adobe Photoshop · Adobe Illustrator · Adobe Premiere Pro · GIMP · Inkscape · Blender · Audacity |
 | Araçlar | 7-Zip · Notepad++ · WinRAR |
 
 Kaynak: [`internal/matcher/data/mappings.yaml`](internal/matcher/data/mappings.yaml). Listede olmayan bir uygulama için [yeni mapping](#katkı-yeni-mapping-eklemek) PR'ı açabilirsin.
@@ -394,8 +424,11 @@ Muhtemelen eşleştirilemedi. `mr-ducksafe scan --show-unmatched` ile kontrol et
 **"Çözüm" satırı "Uygulamayı en son sürüme güncelleyin" diyor, `winget` komutu yok.**
 O uygulama için mapping'de `winget_id` tanımlı değil. Tanımlıysa tek komutla güncelleyebilirsin.
 
-**Bazı CVE'ler çok eski görünüyor (2008, 2012...).**
-NVD bu kayıtları ilgili CPE'nin *tüm* sürümleri için etkilenmiş olarak işaretliyor (çoğu protokol seviyesi açık: TLS, SPDY vb.). Özet görünüm bunları gruplar; `--details` ham listeyi gösterir.
+**Microsoft Office, Java, Slack veya OBS Studio neden desteklenmiyor?**
+NVD'de ya hiç kayıtları yok ya da sürümleri kurulu sürümle karşılaştırılamayacak biçimde yazılmış (Office yalnızca "2019"). Bunları temiz göstermek yanlış olurdu, bu yüzden eşleştirilemeyenler arasında listelenirler.
+
+**Eski bir CVE raporda yok.**
+*Bütün* sürümleri etkilediği yazan, iki yıldan eski kayıtlar atlanır: NVD bunlara hiç sürüm bilgisi eklememiştir ve bu hafta çıkan bir tarayıcıyı 2007'deki bir hata yüzünden işaretlerler.
 
 **`mr-ducksafe.exe`'ye çift tıklayınca bir pencere açılıyor, normal mi?**
 Evet. Explorer'dan açıldığında `mr-ducksafe scan` çalıştırır, raporu gösterir ve pencereyi kapatmadan önce Enter'a basmanı bekler. Diğer komutlar ve seçenekler için bir terminal (PowerShell veya cmd) açıp oradan çalıştır.
@@ -404,18 +437,18 @@ Evet. Explorer'dan açıldığında `mr-ducksafe scan` çalıştırır, raporu g
 Release binary'leri henüz kod imzalı değil. İndirdiğin arşivin SHA256 değerini `checksums.txt` ile doğrulayıp "Ek bilgi → Yine de çalıştır" diyebilirsin.
 
 **Linux/macOS'ta `scanner: this operating system is not supported yet` hatası.**
-Release'te Linux/macOS binary'leri de var ama yazılım tarayıcısı şu an yalnızca Windows Registry'yi okuyor. dpkg/rpm/Homebrew desteği v0.2'de.
+Release'te Linux/macOS binary'leri de var ama yazılım tarayıcısı şu an yalnızca Windows Registry'yi okuyor. dpkg/rpm/Homebrew desteği henüz yok.
 
 **Exit kodu 2 aldım.**
 Tarama hatası: çoğunlukla NVD'ye ulaşılamadı (ağ, proxy, NVD bakımı). Nedeni stderr'de `scan failed: ...` satırında yazar.
 
 ---
 
-## Bilinen Sınırlamalar (MVP)
+## Bilinen Sınırlamalar
 
 - **50 uygulama mapping'i** — top yazılımları kapsar; geri kalan "eşleştirilemedi" görünür. Topluluk PR'larıyla genişler.
 - **Versiyon şeması farklı uygulamalarda** "Düzeltme" sütunu boş kalabilir (NVD `versionEndIncluding` kullandığında — Adobe gibi).
-- **Sadece kategori-bazlı öğreticilik (Seviye A):** Her CVE için değil, severity + anahtar kelimeden türeyen açıklamalar. LLM destekli Seviye B v0.2'de planlanıyor.
+- **Sadece kategori-bazlı öğreticilik (Seviye A):** Her CVE için değil, severity + anahtar kelimeden türeyen açıklamalar. LLM destekli açıklama ileriki bir fikir.
 - **Build numarası kullanan apps** (örn. eski JetBrains) için `version_from_name` regex'i `mappings.yaml`'a eklenmeli (örnek mevcut).
 
 ---
@@ -426,6 +459,7 @@ Tarama hatası: çoğunlukla NVD'ye ulaşılamadı (ağ, proxy, NVD bakımı). N
 go test ./... -race                     # tüm testler
 go test ./... -coverprofile=cover.out   # coverage
 golangci-lint run                       # lint
+go run ./cmd/mr-ducksafe mapping check internal/matcher/data/mappings.yaml
 
 # Lokal cross-platform release smoke (goreleaser kurulu olmalı)
 goreleaser release --snapshot --clean
@@ -470,7 +504,7 @@ Terminal sahneleri gerçek tarama çıktılarının (`scripts/demo/*.txt`) İngi
   update_url: "https://..."          # opsiyonel — manuel güncelleme linki
 ```
 
-CPE'leri [nvd.nist.gov/products/cpe/search](https://nvd.nist.gov/products/cpe/search) üzerinden doğrula.
+Adımların tamamı [CONTRIBUTING.md](CONTRIBUTING.md) dosyasında. CPE'leri [nvd.nist.gov/products/cpe/search](https://nvd.nist.gov/products/cpe/search) üzerinden doğrula.
 
 Bug, feature veya yeni mapping önerisi için [issue template'lerini](.github/ISSUE_TEMPLATE/) kullan.
 
@@ -478,25 +512,24 @@ Bug, feature veya yeni mapping önerisi için [issue template'lerini](.github/IS
 
 ## Yol Haritası
 
-**v0.1 (mevcut MVP)** ✅
-- Windows Registry tarayıcı
-- NVD CPE + version range eşleştirme
-- 50 curated mapping
-- Rehberli özet + winget remediation + Seviye A açıklama
-- CLI (`scan` / `history` / `prune`), SQLite geçmiş, JSON/Markdown çıktı
-- Multi-platform release (Windows/Linux/macOS binary) + SBOM
+**v0.1** ✅
+- Windows Registry tarayıcı, NVD eşleştirme, 50 hazır mapping
+- Rehberli özet + winget çözümü, geçmiş, JSON/Markdown çıktı
 
-**v0.2 (planlanan)**
-- Linux scanner (dpkg, rpm, pacman)
-- macOS scanner (Homebrew, `/Applications`)
-- Mapping listesi 200+'e (topluluk PR'larıyla)
-- "Düzeltme" sütununda `versionEndIncluding` desteği
-- Scoop bucket + Homebrew tap
+**v0.2 — güvenilir sonuç** ✅
+- NVD'nin bütün sayfaları okunur, sürümler tam karşılaştırılır
+- Sömürüldüğü bilinen (KEV) ve sömürülmesi olası (EPSS) açıklar önce gelir
+- Kontrol edilemeyen uygulamalar gösterilir
+- `diff`, 24 saatlik önbellek, `mapping check`
 
-**v0.3+ (fikir)**
-- Seviye B: `--explain` flag'i + opsiyonel LLM ile CVE-başına açıklama
-- Browser extension / VS Code extension tarama
-- `--auto-fix` (sorumluluk uyarısıyla)
+**v0.3 (planlanan)**
+- `fix`: seçilen uygulamaları winget ile günceller ve sonucu doğrular
+- `watch`: yalnızca yeni bulguyu haber veren zamanlanmış tarama
+- `ignore`: bir CVE'yi gerekçe ve bitiş tarihiyle susturur
+
+**Sonrası**
+- 200+ mapping (topluluk PR'larıyla), winget ve Scoop paketi, HTML rapor
+- Linux ve macOS tarayıcıları
 
 ---
 

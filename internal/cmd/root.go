@@ -45,6 +45,8 @@ func NewRootCmd() *cobra.Command {
 	root.AddCommand(NewScanCmd())
 	root.AddCommand(NewPruneCmd())
 	root.AddCommand(NewHistoryCmd())
+	root.AddCommand(NewDiffCmd())
+	root.AddCommand(NewMappingCmd())
 	root.AddCommand(NewLangCmd())
 	return root
 }

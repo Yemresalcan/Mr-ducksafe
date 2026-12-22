@@ -18,6 +18,8 @@ jobs:
           go-version-file: go.mod
       - name: Build
         run: go build ./...
+      - name: Check mappings
+        run: go run ./cmd/mr-ducksafe mapping check internal/matcher/data/mappings.yaml
       - name: Test
         run: go test ./... -race -coverprofile=coverage.out -covermode=atomic
       - name: Upload coverage artifact

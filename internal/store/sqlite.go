@@ -30,7 +30,34 @@ func OpenSQLite(dsn string) (*SQLiteStore, error) {
 		_ = db.Close()
 		return nil, fmt.Errorf("schema apply: %w", err)
 	}
+	if err := addMissingColumns(db); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("schema migrate: %w", err)
+	}
 	return &SQLiteStore{db: db}, nil
+}
+
+// addMissingColumns upgrades databases created by v0.1.
+func addMissingColumns(db *sql.DB) error {
+	for _, col := range []struct{ name, ddl string }{
+		{"product", "ALTER TABLE findings ADD COLUMN product TEXT"},
+		{"kev_added", "ALTER TABLE findings ADD COLUMN kev_added TEXT"},
+		{"epss", "ALTER TABLE findings ADD COLUMN epss REAL"},
+	} {
+		var n int
+		if err := db.QueryRow(
+			`SELECT COUNT(*) FROM pragma_table_info('findings') WHERE name = ?`, col.name,
+		).Scan(&n); err != nil {
+			return err
+		}
+		if n > 0 {
+			continue
+		}
+		if _, err := db.Exec(col.ddl); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *SQLiteStore) Close() error { return s.db.Close() }
@@ -58,8 +85,8 @@ func (s *SQLiteStore) AppendFindings(ctx context.Context, scanID int64, findings
 	defer func() { _ = tx.Rollback() }()
 
 	stmt, err := tx.PrepareContext(ctx, `
-		INSERT INTO findings (scan_id, app_name, app_version, cve_id, severity, fixed_version, summary, refs)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+		INSERT INTO findings (scan_id, app_name, app_version, cve_id, severity, fixed_version, summary, refs, product, kev_added, epss)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
 	if err != nil {
 		return err
 	}
@@ -72,12 +99,50 @@ func (s *SQLiteStore) AppendFindings(ctx context.Context, scanID int64, findings
 		}
 		if _, err := stmt.ExecContext(ctx,
 			scanID, f.AppName, f.AppVersion, f.CVEID, f.Severity,
-			f.FixedVersion, f.Summary, string(refsJSON),
+			f.FixedVersion, f.Summary, string(refsJSON), f.Product, f.KEVAdded, f.EPSS,
 		); err != nil {
 			return fmt.Errorf("insert finding: %w", err)
 		}
 	}
 	return tx.Commit()
+}
+
+// SaveCheckedApps records what a scan looked at, so that a later comparison
+// can tell "fixed" from "removed" and "could not be checked".
+func (s *SQLiteStore) SaveCheckedApps(ctx context.Context, scanID int64, apps []CheckedApp) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	for _, a := range apps {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO checked_apps (scan_id, name, version, product, ok) VALUES (?, ?, ?, ?, ?)`,
+			scanID, a.Name, a.Version, a.Product, a.OK,
+		); err != nil {
+			return fmt.Errorf("insert checked app: %w", err)
+		}
+	}
+	return tx.Commit()
+}
+
+// CheckedApps returns what SaveCheckedApps stored; empty for v0.1 scans.
+func (s *SQLiteStore) CheckedApps(ctx context.Context, scanID int64) ([]CheckedApp, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT name, version, product, ok FROM checked_apps WHERE scan_id = ? ORDER BY name`, scanID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []CheckedApp
+	for rows.Next() {
+		var a CheckedApp
+		if err := rows.Scan(&a.Name, &a.Version, &a.Product, &a.OK); err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
 }
 
 func (s *SQLiteStore) UpdateScanStatus(ctx context.Context, scanID int64, status ScanStatus, finishedAt time.Time) error {
@@ -131,7 +196,8 @@ func (s *SQLiteStore) GetScan(ctx context.Context, id int64) (Scan, []Finding, e
 	}
 
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT id, scan_id, app_name, app_version, cve_id, severity, fixed_version, summary, refs
+		SELECT id, scan_id, app_name, app_version, cve_id, severity, fixed_version, summary, refs,
+		       COALESCE(product, ''), COALESCE(kev_added, ''), epss
 		FROM findings WHERE scan_id = ? ORDER BY severity, app_name`, id)
 	if err != nil {
 		return sc, nil, err
@@ -143,7 +209,8 @@ func (s *SQLiteStore) GetScan(ctx context.Context, id int64) (Scan, []Finding, e
 		var f Finding
 		var refsJSON sql.NullString
 		var fixed sql.NullString
-		if err := rows.Scan(&f.ID, &f.ScanID, &f.AppName, &f.AppVersion, &f.CVEID, &f.Severity, &fixed, &f.Summary, &refsJSON); err != nil {
+		if err := rows.Scan(&f.ID, &f.ScanID, &f.AppName, &f.AppVersion, &f.CVEID, &f.Severity, &fixed, &f.Summary, &refsJSON,
+			&f.Product, &f.KEVAdded, &f.EPSS); err != nil {
 			return sc, nil, err
 		}
 		if fixed.Valid {
@@ -159,13 +226,27 @@ func (s *SQLiteStore) GetScan(ctx context.Context, id int64) (Scan, []Finding, e
 
 func (s *SQLiteStore) PruneOlderThan(ctx context.Context, olderThan time.Duration) (int, error) {
 	cutoff := time.Now().Add(-olderThan)
-	res, err := s.db.ExecContext(ctx,
-		`DELETE FROM scans WHERE started_at < ?`, cutoff)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	res, err := tx.ExecContext(ctx, `DELETE FROM scans WHERE started_at < ?`, cutoff)
 	if err != nil {
 		return 0, err
 	}
 	n, _ := res.RowsAffected()
-	return int(n), nil
+	// SQLite does not enforce ON DELETE CASCADE unless each connection asks
+	// for it, so delete the rows of removed scans explicitly.
+	for _, q := range []string{
+		`DELETE FROM findings WHERE scan_id NOT IN (SELECT id FROM scans)`,
+		`DELETE FROM checked_apps WHERE scan_id NOT IN (SELECT id FROM scans)`,
+	} {
+		if _, err := tx.ExecContext(ctx, q); err != nil {
+			return 0, err
+		}
+	}
+	return int(n), tx.Commit()
 }
 
 func (s *SQLiteStore) CountFindings(ctx context.Context, scanID int64) (int, error) {

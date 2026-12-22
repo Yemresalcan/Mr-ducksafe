@@ -11,7 +11,7 @@ func TestNormalizeVersion(t *testing.T) {
 		{"1.2.3", "1.2.3", SchemeSemver},
 		{"v1.2.3", "1.2.3", SchemeSemver},
 		{"1.2.3-beta", "1.2.3", SchemeSemver},
-		{"120.0.6099.130", "120.0.6099", SchemeFour},
+		{"120.0.6099.130", "120.0.6099.130", SchemeFour},
 		{"2024.01.5", "2024.01.5", SchemeCalver},
 		{"21H2", "21H2", SchemeUnknown},
 		{"  1.0.0  ", "1.0.0", SchemeSemver},

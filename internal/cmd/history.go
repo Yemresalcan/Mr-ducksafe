@@ -5,9 +5,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/spf13/cobra"
-	"github.com/yemresalcan/mr-ducksafe/internal/config"
 	"github.com/yemresalcan/mr-ducksafe/internal/i18n"
-	"github.com/yemresalcan/mr-ducksafe/internal/store"
 )
 
 var flagHistoryLimit int
@@ -24,17 +22,9 @@ func NewHistoryCmd() *cobra.Command {
 }
 
 func runHistory(cmd *cobra.Command, _ []string) error {
-	dbPath := flagDBPath
-	if dbPath == "" {
-		p, err := config.DBPath()
-		if err != nil {
-			return err
-		}
-		dbPath = p
-	}
-	st, err := store.OpenSQLite("file:" + dbPath + "?_journal=WAL&_fk=1")
+	st, err := openStore()
 	if err != nil {
-		return fmt.Errorf(i18n.T("err.opendb"), err)
+		return err
 	}
 	defer st.Close()
 

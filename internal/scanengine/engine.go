@@ -2,12 +2,16 @@ package scanengine
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"os"
 	"runtime"
+	"slices"
 	"sync"
 	"time"
 
 	"github.com/yemresalcan/mr-ducksafe/internal/matcher"
+	"github.com/yemresalcan/mr-ducksafe/internal/priority"
 	"github.com/yemresalcan/mr-ducksafe/internal/scanner"
 	"github.com/yemresalcan/mr-ducksafe/internal/store"
 	"github.com/yemresalcan/mr-ducksafe/internal/vuln"
@@ -15,12 +19,21 @@ import (
 
 const defaultConcurrency = 5
 
+// ErrNothingChecked means every vulnerability lookup failed.
+var ErrNothingChecked = errors.New("no application could be checked")
+
+// ExploitScorer returns the exploit probability of the CVEs it knows.
+type ExploitScorer interface {
+	Scores(ctx context.Context, cveIDs []string) (map[string]float64, error)
+}
+
 // Engine scan akışını orkestre eder.
 type Engine struct {
 	Scanner     scanner.Scanner
 	Matcher     matcher.Matcher
 	OSV         vuln.Client
 	Store       store.Store
+	EPSS        ExploitScorer // optional
 	Concurrency int
 }
 
@@ -86,11 +99,29 @@ func (e *Engine) Run(ctx context.Context, progress chan<- Progress) (*ScanResult
 	}
 	emit(progress, Progress{Stage: StageMatch, Done: len(toQuery), Total: len(apps), Message: "matching complete"})
 
-	findings, queryWarnings := e.queryAll(ctx, scanID, toQuery, progress)
-	result.Findings = findings
+	findings, checked, queryWarnings := e.queryAll(ctx, scanID, toQuery, progress)
+	result.Checked = checked
 	result.Warnings = append(result.Warnings, queryWarnings...)
+	if len(checked) > 0 && len(result.Incomplete()) == len(checked) {
+		_ = e.Store.UpdateScanStatus(ctx, scanID, store.StatusFailed, time.Now())
+		result.Finished = time.Now()
+		err := ErrNothingChecked
+		if len(queryWarnings) > 0 {
+			err = fmt.Errorf("%w: %w", err, queryWarnings[0].Cause)
+		}
+		return result, err
+	}
+	if err := e.addScores(ctx, findings); err != nil {
+		result.Warnings = append(result.Warnings, ScanError{Stage: StageEPSS, Cause: err})
+	}
+	slices.SortFunc(findings, priority.Order)
+	result.Findings = findings
 
-	if err := e.Store.AppendFindings(ctx, scanID, findings); err != nil {
+	err = e.Store.AppendFindings(ctx, scanID, findings)
+	if err == nil {
+		err = e.Store.SaveCheckedApps(ctx, scanID, checked)
+	}
+	if err != nil {
 		result.Warnings = append(result.Warnings, ScanError{Stage: StagePersist, Cause: err, Fatal: true})
 		_ = e.Store.UpdateScanStatus(ctx, scanID, store.StatusFailed, time.Now())
 		result.Finished = time.Now()
@@ -107,9 +138,14 @@ func (e *Engine) Run(ctx context.Context, progress chan<- Progress) (*ScanResult
 	return result, nil
 }
 
-func (e *Engine) queryAll(ctx context.Context, scanID int64, items []matchedApp, progress chan<- Progress) ([]store.Finding, []ScanError) {
+func (e *Engine) queryAll(ctx context.Context, scanID int64, items []matchedApp, progress chan<- Progress) ([]store.Finding, []store.CheckedApp, []ScanError) {
+	checked := make([]store.CheckedApp, len(items))
+	for i, it := range items {
+		checked[i] = store.CheckedApp{Name: it.app.Name, Version: it.app.Version, Product: it.id.Value}
+	}
 	var (
 		findings []store.Finding
+		done     int
 		warnings []ScanError
 		mu       sync.Mutex
 	)
@@ -136,7 +172,7 @@ dispatch:
 			defer func() {
 				if r := recover(); r != nil {
 					mu.Lock()
-					warnings = append(warnings, ScanError{Stage: StageQuery, AppName: m.app.Name})
+					warnings = append(warnings, ScanError{Stage: StageQuery, AppName: m.app.Name, Cause: fmt.Errorf("panic: %v", r)})
 					mu.Unlock()
 				}
 				<-sem
@@ -151,6 +187,7 @@ dispatch:
 			if err != nil {
 				warnings = append(warnings, ScanError{Stage: StageQuery, AppName: m.app.Name, Cause: err})
 			} else {
+				checked[idx].OK = true
 				for _, v := range vulns {
 					findings = append(findings, store.Finding{
 						ScanID:       scanID,
@@ -161,15 +198,40 @@ dispatch:
 						FixedVersion: firstOr(v.FixedVersions, ""),
 						Summary:      v.Summary,
 						References:   v.References,
+						Product:      m.id.Value,
+						KEVAdded:     v.KEVAdded,
 					})
 				}
 			}
+			done++
+			n := done
 			mu.Unlock()
-			emit(progress, Progress{Stage: StageQuery, Done: idx + 1, Total: len(items)})
+			emit(progress, Progress{Stage: StageQuery, Done: n, Total: len(items)})
 		}(i, item)
 	}
 	wg.Wait()
-	return findings, warnings
+	return findings, checked, warnings
+}
+
+// addScores fills in the exploit probability of each finding.
+func (e *Engine) addScores(ctx context.Context, findings []store.Finding) error {
+	if e.EPSS == nil || len(findings) == 0 {
+		return nil
+	}
+	ids := make([]string, len(findings))
+	for i, f := range findings {
+		ids[i] = f.CVEID
+	}
+	scores, err := e.EPSS.Scores(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for i := range findings {
+		if p, ok := scores[findings[i].CVEID]; ok {
+			findings[i].EPSS = &p
+		}
+	}
+	return nil
 }
 
 func firstOr(s []string, def string) string {

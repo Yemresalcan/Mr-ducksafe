@@ -37,18 +37,19 @@ Both videos are narrated in English. They and the thumbnail are generated in cod
 
 ## Why?
 
-The Adobe Acrobat, Chrome, Office, Java... on your machine — their **old versions** carry serious security vulnerabilities. Nobody wants to track them manually. `mr-ducksafe` automates exactly that:
+The Adobe Acrobat, Chrome, Firefox, Node.js... on your machine — their **old versions** carry serious security vulnerabilities. Nobody wants to track them manually. `mr-ducksafe` automates exactly that:
 
 - 🔍 **Single `.exe`** — no install, no runtime, no account
 - 🌐 **The right data source:** [NVD CVE API 2.0](https://nvd.nist.gov/) (official, CPE-based, ideal for desktop)
-- 📊 **Guided summary:** grouped per application, sorted by severity
+- 📊 **Guided summary:** grouped per application, most urgent first
+- 🔥 **Real urgency:** CVEs that attackers already use ([CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog)) or are likely to use soon ([EPSS](https://www.first.org/epss/)) come first
 - 🧠 **Risk in plain language:** not "Use-after-free in XSLT" → "the application can be hijacked through a memory error"
 - 🛠️ **Action-oriented:** a `winget upgrade` or update link for every finding
-- 🗂️ **Local history:** every scan is written to SQLite, accessed with `history`
+- 🗂️ **Local history:** every scan is written to SQLite, accessed with `history` and compared with `diff`
 - ⚙️ **CI-friendly:** `--format=json`, `--output FILE`, `--fail-on=high`, `NO_COLOR` support
-- 🔒 **Privacy:** scanning is fully local; only anonymous `{vendor, product, version}` goes to NVD
+- 🔒 **Privacy:** scanning is fully local; only `vendor:product` names go to NVD, never your versions
 
-**Platform:** Windows. Linux/macOS planned for v0.2.
+**Platform:** Windows. Linux/macOS may follow later.
 
 ---
 
@@ -65,17 +66,17 @@ The Adobe Acrobat, Chrome, Office, Java... on your machine — their **old versi
 
 1. **Scan** — name, version and publisher of installed software are read from the `HKLM`/`HKCU` Uninstall keys.
 2. **Match** — each program is linked to a **CPE** identifier using the rules (exact name or regex) in [`mappings.yaml`](internal/matcher/data/mappings.yaml). Unmatched programs can be listed with `--show-unmatched`.
-3. **Query** — NVD is queried for every matched CPE; each CVE's affected version ranges are compared with the installed version.
-4. **Explain** — findings are grouped per application and sorted most-severe first; each group gets an urgency, a plain-language risk and a fix command.
+3. **Query** — every NVD record of each matched CPE is downloaded; each CVE's affected version ranges are compared with the installed version.
+4. **Explain** — findings are grouped per application and sorted most-urgent first (known exploited → likely to be exploited → severity); each group gets an urgency, a plain-language risk and a fix command.
 
 ### Speed and rate limits
 
 | | NVD request limit | Typical scan (~20 matches) |
 |---|---|---|
-| no `NVD_API_KEY` | 5 requests / 30 s (~6 s apart) | ~2 minutes |
+| no `NVD_API_KEY` | 5 requests / 30 s (~6 s apart) | 2–4 minutes |
 | with `NVD_API_KEY` | 50 requests / 30 s (~0.7 s apart) | ~15–20 seconds |
 
-The same `{CPE, version}` query is never sent twice within one scan (in-memory cache).
+Large products such as Chrome need several requests. Results are kept on disk for 24 hours (`~/.mr-ducksafe/cache`), so the next scan takes about a second; `--refresh` downloads fresh data.
 
 ---
 
@@ -153,6 +154,8 @@ mr-ducksafe scan --details             # full CVE table
 mr-ducksafe scan --app "Chrome"        # Chrome only
 mr-ducksafe scan -o report.json --format=json  # write to file for CI/scripts
 mr-ducksafe scan --fail-on=high        # high+ finding → exit 1 (CI)
+mr-ducksafe scan --fail-on=kev         # only fail on CVEs known to be exploited
+mr-ducksafe diff                       # what changed since the previous scan
 mr-ducksafe history                    # past scan records
 mr-ducksafe prune --older-than=30d     # delete old records
 ```
@@ -161,46 +164,37 @@ mr-ducksafe prune --older-than=30d     # delete old records
 
 ## Sample Output
 
+Illustrative output; your applications and numbers will differ.
+
 ```
-mr-ducksafe — 14 applications need updating (521 vulnerabilities)
+mr-ducksafe — 3 applications need updating (467 vulnerabilities)
 
-  CRIT  Google Chrome  148.0.7778.179
-          1 critical · 1 high · 6 medium · 4 low
-          Urgency: Update immediately — actively exploitable.
-          Risk:    The application can be hijacked through a memory error.
-          Fix:     winget upgrade --id Google.Chrome
-
-  CRIT  AnyDesk  ad 9.6.1
-          3 critical · 6 high · 1 medium
-          Urgency: Update immediately — actively exploitable.
-          Risk:    Code can be executed on your computer remotely, over the internet.
-          Fix:     Update the application to the latest version.
-
-  CRIT  Microsoft OneDrive  26.078.0426.0002
-          1 critical · 6 high · 2 medium
-          Urgency: Update immediately — actively exploitable.
-          Risk:    An attacker can elevate their privileges on the system.
-          Fix:     Update the application to the latest version.
-
-  CRIT  Node.js  22.17.0
-          1 critical · 3 high · 1 medium
-          Urgency: Update immediately — actively exploitable.
-          Risk:    Code can be executed on your computer remotely, over the internet.
-          Fix:     winget upgrade --id OpenJS.NodeJS
-
-  HIGH  Adobe Acrobat Reader DC - Turkish  20.012.20043
-          247 high · 135 medium · 27 low
-          Urgency: Update soon — serious risk.
+  HIGH  Adobe Acrobat Reader DC  20.012.20043
+          279 high · 151 medium · 27 low
+          Urgency: Update now — attackers are already using this.
+          Exploit: exploited in the wild: CVE-2021-21017, CVE-2023-21608, CVE-2021-28550 +2
           Risk:    Code can be executed on your computer remotely, over the internet.
           Fix:     winget upgrade --id Adobe.Acrobat.Reader.64-bit
 
-  ...
+  HIGH  Git  2.50.0
+          1 high
+          Urgency: Update now — attackers are already using this.
+          Exploit: exploited in the wild: CVE-2025-48384
+          Risk:    This version has serious vulnerabilities; an attacker could harm your system.
+          Fix:     winget upgrade --id Git.Git
 
-  Details:  mr-ducksafe scan --details        (full CVE list)
-            mr-ducksafe scan --app "<name>"   (single application)
+  CRIT  Mozilla Firefox (x64 en-US)  160.0
+          2 critical · 5 high · 2 medium
+          Urgency: Update immediately — critical risk.
+          Risk:    The application can be hijacked through a memory error.
+          Fix:     winget upgrade --id Mozilla.Firefox
+
+  Details: mr-ducksafe scan --details        (full CVE list)
+           mr-ducksafe scan --app "<name>"   (single application)
+  122 other programs are not recognized and were not checked (--show-unmatched).
 ```
 
-> **Most of the 409 vulnerabilities in that old Adobe Acrobat are real** — because it hasn't been updated since its 2020 release. This is exactly what the tool should catch.
+If an application cannot be looked up (NVD error, unreadable version), the report lists it under "could not be checked" instead of treating it as clean.
 
 ---
 
@@ -216,9 +210,11 @@ Scan installed software and produce a CVE report
 Flags:
       --app string       only show applications whose name contains this text
       --details          show all CVEs as a table instead of the summary
-      --fail-on string   exit 1 when threshold is crossed: critical | high | medium | low
+      --fail-on string   exit 1 when threshold is crossed: kev | critical | high | medium | low
       --format string    output format: table | json | markdown (default "table")
   -o, --output string    write the report to this file (default: stdout)
+      --no-epss          do not download exploit probability scores (EPSS)
+      --refresh          download fresh data instead of using the 24-hour cache
       --show-unmatched   also show software that could not be matched
 ```
 
@@ -232,6 +228,32 @@ ID  Date                 Status   Time  Findings
 11  2026-06-02 09:14:22  success  21s   519
 10  2026-06-01 18:02:11  failed   4s    -
 ```
+
+### `diff` — see what changed
+
+```
+$ mr-ducksafe diff            # the last two scans; or: mr-ducksafe diff <old-id> <new-id>
+
+Scan #12 (2026-12-15 09:14) → #13 (2026-12-22 09:12)
+
++ 1 new
+    GitHub CLI 2.86.0: CVE-2026-48501
+
+✓ 1 fixed
+    Git 2.50.0: CVE-2025-48384 KEV
+
+457 still open
+```
+
+Applications that were uninstalled, or could not be checked in one of the scans, are listed separately and never counted as fixed. Scans made with v0.1 cannot be compared.
+
+### `mapping check` — validate a mappings file
+
+```sh
+mr-ducksafe mapping check internal/matcher/data/mappings.yaml --online
+```
+
+For contributors: finds mistakes in `mappings.yaml`; `--online` also checks that NVD knows every CPE.
 
 ### `prune` — delete old records
 
@@ -262,15 +284,16 @@ mr-ducksafe v0.1.0
 |---|---|
 | 0 | Success, `--fail-on` threshold not crossed |
 | 1 | Threshold crossed (`--fail-on`) or CLI error |
-| 2 | Scan error (NVD unreachable, scanner failed) |
+| 2 | Scan error (NVD unreachable, scanner failed), or `--fail-on` was given and some applications could not be checked |
 
 ---
 
 ## Privacy
 
 - Scanning is fully **local**.
-- The only request that goes to NVD: `GET ?virtualMatchString=cpe:2.3:a:vendor:product` (HTTPS).
-- It **does not** include machine name, user info, or IP.
+- NVD receives only product names: `GET ?virtualMatchString=cpe:2.3:a:vendor:product` (HTTPS). Versions are compared on your machine.
+- EPSS scores are downloaded as one public file for all CVEs, so nobody learns which ones concern you. `--no-epss` turns this off.
+- Requests **do not** include machine name, user info, or IP.
 - Results live in a local SQLite database at `~/.mr-ducksafe/mr-ducksafe.db`.
 - No telemetry whatsoever.
 
@@ -279,7 +302,7 @@ mr-ducksafe v0.1.0
 ## Architecture (overview)
 
 ```
-cmd/mr-ducksafe ──► internal/cmd (Cobra: scan/history/prune/version)
+cmd/mr-ducksafe ──► internal/cmd (Cobra: scan/diff/history/prune/...)
                          │
                          ▼
                   internal/scanengine ──► orchestration (goroutine + semaphore)
@@ -292,6 +315,9 @@ cmd/mr-ducksafe ──► internal/cmd (Cobra: scan/history/prune/version)
                                        ├─ nvd       (~/.mr-ducksafe/...)
                                        └─ osv
 
+                  internal/epss    ──► exploit probability scores
+                  internal/priority ─► known exploited → likely → severity
+                  internal/diff    ──► compare two scans
                   internal/report  ──► table | json | markdown | summary
                   internal/advice  ──► severity + keyword → risk text
                   internal/tui     ──► banner + spinner
@@ -343,10 +369,12 @@ Report produced by `--format=json` (`schemaVersion: "1"`):
   "findings": [
     {
       "appName": "Google Chrome",
-      "appVersion": "148.0.7778.217",
-      "cveId": "CVE-2013-6647",
+      "appVersion": "148.0.7778.179",
+      "cveId": "CVE-2026-13798",
       "severity": "critical",
-      "summary": "A use-after-free in AnimationController::endAnimationUpdate in Google Chrome ..."
+      "fixedVersion": "150.0.7871.46",
+      "epss": 0.00443,
+      "summary": "Heap buffer overflow in Chromecast in Google Chrome ..."
     }
   ],
   "unmatched": [
@@ -357,6 +385,8 @@ Report produced by `--format=json` (`schemaVersion: "1"`):
 
 - `severity`: `critical` · `high` · `medium` · `low` (· `unknown`)
 - `fixedVersion` and `references` appear only when the data source provides them (empty fields are omitted).
+- `kevAdded` (date) appears only when CISA lists the CVE as exploited; `epss` is the exploit probability (0–1).
+- `incomplete` lists applications that could not be checked: their result is unknown, not clean.
 - `warnings` appears only on partial failures (e.g. a single NVD request failed).
 - `--format=markdown` produces a table ready for a PR comment or wiki page.
 
@@ -369,12 +399,12 @@ Report produced by `--format=json` (`schemaVersion: "1"`):
 
 | Category | Applications |
 |---|---|
-| Browsers | Google Chrome · Mozilla Firefox · Microsoft Edge · Opera · Brave · Vivaldi |
-| Office, PDF, email | Microsoft Office · Adobe Acrobat Reader · LibreOffice · Thunderbird |
-| Developer tools | Python 3 · Node.js · Git · Java (JRE) · Java SE Development Kit · Visual Studio Code · IntelliJ IDEA · PyCharm · GoLand · WebStorm · Docker Desktop · Postman · MySQL Workbench · OpenSSL |
-| Communication & cloud | Discord · Slack · Zoom · Microsoft Teams · Microsoft OneDrive |
+| Browsers | Google Chrome · Mozilla Firefox · Microsoft Edge · Opera · Brave |
+| Office, PDF, email | Adobe Acrobat Reader · Foxit PDF Reader · LibreOffice · Thunderbird |
+| Developer tools | Python 3 · Node.js · Git · GitHub CLI · Go · Cursor · Visual Studio Code · IntelliJ IDEA · PyCharm · GoLand · WebStorm · Docker Desktop · Postman · MySQL Workbench · OpenSSL |
+| Communication & cloud | Discord · Zoom · Microsoft Teams · Microsoft OneDrive |
 | Remote access, network, file transfer | TeamViewer · AnyDesk · PuTTY · FileZilla Client · WinSCP · Wireshark · OpenVPN |
-| Media & design | VLC media player · OBS Studio · Spotify · Steam · Adobe Photoshop · Adobe Illustrator · Adobe Premiere Pro · GIMP · Inkscape · Blender · Audacity |
+| Media & design | VLC media player · iTunes · IrfanView · Spotify · Steam · Adobe Photoshop · Adobe Illustrator · Adobe Premiere Pro · GIMP · Inkscape · Blender · Audacity |
 | Utilities | 7-Zip · Notepad++ · WinRAR |
 
 Source: [`internal/matcher/data/mappings.yaml`](internal/matcher/data/mappings.yaml). Missing an app? Open a [new mapping](#contributing-adding-a-new-mapping) PR.
@@ -394,8 +424,11 @@ It probably could not be matched. Check with `mr-ducksafe scan --show-unmatched`
 **The "Fix" line says "Update the application to the latest version" instead of a `winget` command.**
 That application's mapping has no `winget_id` yet. When it does, you can update with one command.
 
-**Some CVEs look very old (2008, 2012...).**
-NVD flags these for *all* versions of the CPE (mostly protocol-level issues: TLS, SPDY, etc.). The summary view groups them; `--details` shows the raw list.
+**Why are Microsoft Office, Java, Slack or OBS Studio not supported?**
+NVD either has no entry for them or describes their versions in a way that cannot be compared with the installed one (Office is just "2019"). Reporting them as clean would be wrong, so they are listed as unmatched.
+
+**An old CVE is missing from the report.**
+Records older than two years that claim to affect *every* version are skipped: NVD never added version data to them, and they would flag a browser released this week for a bug from 2007.
 
 **Double-clicking `mr-ducksafe.exe` opens a window — is that right?**
 Yes. When started from Explorer it runs `mr-ducksafe scan`, shows the report and waits for Enter before closing. For other commands and flags, open a terminal (PowerShell or cmd) and run it there.
@@ -404,18 +437,18 @@ Yes. When started from Explorer it runs `mr-ducksafe scan`, shows the report and
 Release binaries are not code-signed yet. Verify the archive's SHA256 against `checksums.txt`, then choose "More info → Run anyway".
 
 **`scanner: this operating system is not supported yet` on Linux/macOS.**
-Linux/macOS binaries are published, but the software scanner currently only reads the Windows Registry. dpkg/rpm/Homebrew support is planned for v0.2.
+Linux/macOS binaries are published, but the software scanner currently only reads the Windows Registry. dpkg/rpm/Homebrew support is not there yet.
 
 **I got exit code 2.**
 Scan error — usually NVD was unreachable (network, proxy, NVD maintenance). The cause is printed to stderr on the `scan failed: ...` line.
 
 ---
 
-## Known Limitations (MVP)
+## Known Limitations
 
 - **50 application mappings** — covers top software; the rest show up as "unmatched". Grows through community PRs.
 - **Version schemes vary across applications** — the "Fix" column may stay empty (when NVD uses `versionEndIncluding` — like Adobe).
-- **Category-based education only (Level A):** explanations derived from severity + keyword, not per individual CVE. LLM-assisted Level B planned for v0.2.
+- **Category-based education only (Level A):** explanations derived from severity + keyword, not per individual CVE. LLM-assisted explanations are an idea for later.
 - **Apps using build numbers** (e.g. older JetBrains) need a `version_from_name` regex added to `mappings.yaml` (example provided).
 
 ---
@@ -426,6 +459,7 @@ Scan error — usually NVD was unreachable (network, proxy, NVD maintenance). Th
 go test ./... -race                     # all tests
 go test ./... -coverprofile=cover.out   # coverage
 golangci-lint run                       # lint
+go run ./cmd/mr-ducksafe mapping check internal/matcher/data/mappings.yaml
 
 # Local cross-platform release smoke (goreleaser must be installed)
 goreleaser release --snapshot --clean
@@ -470,7 +504,7 @@ Open a PR against `internal/matcher/data/mappings.yaml`. Each entry:
   update_url: "https://..."          # optional — manual update link
 ```
 
-Verify CPEs via [nvd.nist.gov/products/cpe/search](https://nvd.nist.gov/products/cpe/search).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the full steps. Verify CPEs via [nvd.nist.gov/products/cpe/search](https://nvd.nist.gov/products/cpe/search).
 
 Use the [issue templates](.github/ISSUE_TEMPLATE/) to report a bug, request a feature, or suggest a new mapping.
 
@@ -478,25 +512,24 @@ Use the [issue templates](.github/ISSUE_TEMPLATE/) to report a bug, request a fe
 
 ## Roadmap
 
-**v0.1 (current MVP)** ✅
-- Windows Registry scanner
-- NVD CPE + version range matching
-- 50 curated mappings
-- Guided summary + winget remediation + Level A explanations
-- CLI (`scan` / `history` / `prune`), SQLite history, JSON/Markdown output
-- Multi-platform release (Windows/Linux/macOS binaries) + SBOM
+**v0.1** ✅
+- Windows Registry scanner, NVD matching, 50 curated mappings
+- Guided summary + winget remediation, history, JSON/Markdown output
 
-**v0.2 (planned)**
-- Linux scanner (dpkg, rpm, pacman)
-- macOS scanner (Homebrew, `/Applications`)
-- Mapping list to 200+ (via community PRs)
-- `versionEndIncluding` support in the "Fix" column
-- Scoop bucket + Homebrew tap
+**v0.2 — results you can trust** ✅
+- Every NVD page is read and full version numbers are compared
+- Known exploited (KEV) and likely exploited (EPSS) CVEs first
+- Applications that could not be checked are shown
+- `diff`, 24-hour cache, `mapping check`
 
-**v0.3+ (ideas)**
-- Level B: `--explain` flag + optional LLM for per-CVE explanations
-- Browser extension / VS Code extension scanning
-- `--auto-fix` (with a liability warning)
+**v0.3 (planned)**
+- `fix`: update selected applications through winget and verify the result
+- `watch`: scheduled scans that notify only about new findings
+- `ignore`: silence a CVE with a reason and an end date
+
+**Later**
+- 200+ mappings (via community PRs), winget and Scoop packages, HTML report
+- Linux and macOS scanners
 
 ---
 
