@@ -133,6 +133,13 @@
     .head { margin-bottom: 56px; }
 
     /* ---------- stacked product cards ---------- */
+    .demo-note { text-align: center; color: var(--muted); font-size: 16px; margin: 22px 0 0; }
+    .ducks { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin: 0; }
+    .ducks figure { margin: 0; min-width: 0; }
+    .ducks img { width: 100%; height: auto; border-radius: 24px; }
+    .ducks figcaption { margin-top: 14px; color: var(--muted); font-size: 16px; text-align: center; }
+    .ducks code { color: #D9E1EA; font-size: 14px; }
+    @media (max-width: 700px) { .ducks { grid-template-columns: 1fr; } .ducks img { border-radius: 18px; } }
     .stack { display: grid; gap: 28px; }
     .pcard { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 40px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 28px; padding: 44px; box-shadow: 0 30px 60px rgba(0,0,0,.35); }
     .pcard-name { display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 500; }
@@ -146,7 +153,7 @@
     .more { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; text-decoration: none; color: #fff; }
     .more::after { content: "›"; font-size: 22px; line-height: 1; transition: transform .15s; }
     .more:hover::after { transform: translateX(3px); }
-    .viz { background: var(--card-2); border: 1px solid var(--line); border-radius: 20px; padding: 22px; min-width: 0; font: 400 13px/1.7 var(--mono); color: #CDD6F4; overflow-x: auto; }
+    .viz { background: var(--card-2); border: 1px solid var(--line); border-radius: 20px; padding: 22px; min-width: 0; font: 400 13px/1.7 var(--mono); color: #CDD6F4; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
     .viz .row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 14px; padding: 9px 12px; border-radius: 10px; }
     .viz .row + .row { margin-top: 6px; }
     .viz .row.ok { background: rgba(94,234,212,.06); }
@@ -167,7 +174,7 @@
 
     /* ---------- framed video ---------- */
     .vframe { border: 1px solid var(--line-2); border-radius: 28px; padding: 16px; background: rgba(255,255,255,.015); max-width: 980px; margin: 0 auto; }
-    .vframe .inner { border-radius: 18px; overflow: hidden; background: #000; aspect-ratio: 16 / 9; }
+    .vframe .inner { border-radius: 18px; overflow: hidden; background: #000; aspect-ratio: 5 / 3; }
     .vframe video { width: 100%; height: 100%; object-fit: cover; }
 
     /* ---------- features (go further) ---------- */
@@ -309,7 +316,7 @@
     <div class="hero-spacer" aria-hidden="true"></div>
     <div class="hero-body">
       <h1 data-i18n="hero.title">The CVE scanner that turns <em>hundreds of vulnerabilities</em> into a short list of actions</h1>
-      <p data-i18n="hero.lead">mr-ducksafe scans the software installed on Windows, checks it against the official NVD database and tells you — in plain language — what to update first and how.</p>
+      <p data-i18n="hero.lead">mr-ducksafe scans the software installed on Windows, checks it against the official NVD database and tells you — in plain language — what to update first. Then it updates what you choose and checks that the holes are closed.</p>
       <div class="hero-cta">
         <a class="pill pill-y" href="https://github.com/Yemresalcan/Mr-ducksafe/releases/download/v0.3.0/mr-ducksafe_0.3.0_Windows_x86_64.zip">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5 10.5 4.4v7.1H3zm0 13L10.5 19.6v-7H3zm8.5 1.2L21 21V12.6h-9.5zm0-15.4v7.2H21V3z"/></svg>
@@ -317,7 +324,7 @@
         </a>
         <a class="pill pill-dark" href="https://github.com/Yemresalcan/Mr-ducksafe" data-i18n="hero.cta2">View on GitHub</a>
       </div>
-      <p class="hero-note" data-i18n="hero.example">Example from a real developer PC: <b>525</b> known CVEs → <b>14</b> actions.</p>
+      <p class="hero-note" data-i18n="hero.example">Example from a real developer PC: <b>483</b> known CVEs → <b>7</b> updates.</p>
     </div>
 
     <div class="apps-label" data-i18n="hero.apps">Checks 50 popular Windows apps, including</div>
@@ -330,16 +337,15 @@
   </header>
 
   <main id="main">
-    <!-- ================= VIDEO (framed) ================= -->
+    <!-- ================= DEMO (framed) ================= -->
     <section class="block" id="video" style="padding:72px 0 0">
       <div class="wrap">
         <div class="vframe">
           <div class="inner">
-            <video controls preload="none" playsinline poster="media/thumbnail.png" aria-label="mr-ducksafe promo video">
-              <source src="media/mr-ducksafe-youtube.mp4" type="video/mp4">
-            </video>
+            <video id="demo" controls muted loop playsinline preload="none" width="1200" height="720" poster="media/demo.png" src="media/demo.mp4" aria-describedby="demo-note"></video>
           </div>
         </div>
+        <p class="demo-note" id="demo-note"><span data-i18n="demo.note">Scan, choose, fix, check: the real program on an example PC.</span> <a class="link-y" href="https://youtu.be/khb8hNfTLYg" data-i18n="demo.yt">Watch the 2-minute introduction (recorded with v0.1)</a></p>
       </div>
     </section>
 
@@ -362,9 +368,9 @@
               <a class="more" href="https://github.com/Yemresalcan/Mr-ducksafe#how-it-works" data-i18n="more">Learn more</a>
             </div>
             <div class="viz" aria-label="Matching example">
-              <div class="row ok"><span>Google Chrome 148.0.7778.217</span><span class="tag m">cpe:2.3:a:google:chrome</span></div>
+              <div class="row ok"><span>Mozilla Firefox 160.0</span><span class="tag m">cpe:2.3:a:mozilla:firefox</span></div>
               <div class="row ok"><span>AnyDesk ad 9.6.1</span><span class="tag m">cpe:2.3:a:anydesk:anydesk</span></div>
-              <div class="row ok"><span>Node.js 22.17.0</span><span class="tag m">cpe:2.3:a:nodejs:node.js</span></div>
+              <div class="row ok"><span>Node.js 22.23.2</span><span class="tag m">cpe:2.3:a:nodejs:node.js</span></div>
               <div class="row ok"><span>Adobe Acrobat Reader DC 20.012.20043</span><span class="tag m">cpe:2.3:a:adobe:acrobat_reader_dc</span></div>
               <div class="row no"><span>Some Internal Tool 1.2.3</span><span class="tag u" data-i18n="how.c1.unmatched">unmatched</span></div>
             </div>
@@ -377,16 +383,16 @@
               <ul class="checks" style="--c:var(--pink)">
                 <li data-i18n="how.c2.l1">Queries the NVD CVE API 2.0 — the right source for desktop software</li>
                 <li data-i18n="how.c2.l2">Compares each CVE's affected version range with what you have installed</li>
-                <li data-i18n="how.c2.l3">Only anonymous <code>{vendor, product, version}</code> leaves your machine</li>
+                <li data-i18n="how.c2.l3">Only the product name is sent, as <code>vendor:product</code>; versions are compared on your PC</li>
               </ul>
               <a class="more" href="https://github.com/Yemresalcan/Mr-ducksafe#privacy" data-i18n="more">Learn more</a>
             </div>
             <div class="viz"><pre><span class="http">GET</span> services.nvd.nist.gov/rest/json/cves/2.0
-    ?virtualMatchString=<span class="c-s">cpe:2.3:a:google:chrome</span>
+    ?virtualMatchString=<span class="c-s">cpe:2.3:a:mozilla:firefox</span>
 
-<span class="c-dim"># installed: 148.0.7778.217</span>
-<span class="c-ok">✓</span> <span data-i18n="how.c2.viz">12 CVEs affect this version</span>
-  <span class="c-red">1 critical</span> <span class="c-dim">·</span> <span class="c-peach">1 high</span> <span class="c-dim">·</span> <span class="c-amber">6 medium</span> <span class="c-dim">·</span> <span class="c-dim">4 low</span></pre></div>
+<span class="c-dim"># installed: 160.0</span>
+<span class="c-ok">✓</span> <span data-i18n="how.c2.viz">19 CVEs affect this version</span>
+  <span class="c-red">7 critical</span> <span class="c-dim">·</span> <span class="c-peach">6 high</span> <span class="c-dim">·</span> <span class="c-amber">6 medium</span></pre></div>
           </article>
 
           <article class="pcard">
@@ -394,7 +400,7 @@
               <div class="pcard-name"><span class="ic" style="background:rgba(255,201,60,.14);color:var(--yellow)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span><span data-i18n="how.c3.name">Guided report</span></div>
               <h3 data-i18n="how.c3.title">Hundreds of CVEs, a handful of actions</h3>
               <ul class="checks" style="--c:var(--yellow)">
-                <li data-i18n="how.c3.l1">Findings grouped per application, most critical first</li>
+                <li data-i18n="how.c3.l1">Findings grouped per application; what attackers already use comes first</li>
                 <li data-i18n="how.c3.l2">Urgency and risk explained in plain language</li>
                 <li data-i18n="how.c3.l3">A <code>winget upgrade</code> command or update link for every finding</li>
               </ul>
@@ -402,14 +408,50 @@
             </div>
             <div class="viz"><pre data-i18n="term.summary"><span class="c-prompt">PS C:\&gt;</span> mr-ducksafe scan
 
-<span class="c-head">mr-ducksafe — 14 applications need updating (525 vulnerabilities)</span>
+<span class="c-head">mr-ducksafe — 7 applications need updating (483 vulnerabilities)</span>
 
-  <span class="badge b-crit">CRIT</span>  <span class="c-app">Google Chrome</span>  <span class="c-dim">148.0.7778.217</span>
-          <span class="c-red">1 critical</span> <span class="c-dim">·</span> <span class="c-peach">1 high</span> <span class="c-dim">·</span> <span class="c-amber">6 medium</span> <span class="c-dim">·</span> <span class="c-dim">4 low</span>
-          <span class="c-dim">Urgency:</span> <span class="c-red">Update immediately — critical risk.</span>
-          <span class="c-dim">Risk:   </span> The application can be hijacked through a memory error.
-          <span class="c-dim">Fix:    </span> <span class="c-fix">winget upgrade --id Google.Chrome</span></pre></div>
+  <span class="badge b-high">HIGH</span>  <span class="c-app">Git</span>  <span class="c-dim">2.50.0</span>
+     <span class="c-peach">1 high</span>
+     <span class="c-dim">Urgency:</span> <span class="c-red">Update now — attackers are already using this.</span>
+     <span class="c-dim">Exploit:</span> exploited in the wild: CVE-2025-48384
+     <span class="c-dim">Fix:    </span> <span class="c-fix">winget upgrade --id Git.Git</span></pre></div>
           </article>
+
+          <article class="pcard">
+            <div>
+              <div class="pcard-name"><span class="ic" style="background:rgba(166,227,161,.14);color:var(--green)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.2-8.6"/><path d="m8.5 11.5 3 3L21 5"/></svg></span><span data-i18n="how.c4.name">Fix &amp; verify</span></div>
+              <h3 data-i18n="how.c4.title">Closes the holes and proves it</h3>
+              <ul class="checks" style="--c:var(--green)">
+                <li data-i18n="how.c4.l1"><code>fix</code> asks which programs to update; nothing changes without your choice</li>
+                <li data-i18n="how.c4.l2">Updates are installed by winget, Windows' own package manager</li>
+                <li data-i18n="how.c4.l3">Then it scans again: ✓ means the vulnerability is really gone</li>
+              </ul>
+              <a class="more" href="https://github.com/Yemresalcan/Mr-ducksafe#fix--update-what-is-vulnerable" data-i18n="more">Learn more</a>
+            </div>
+            <div class="viz"><pre data-i18n="term.fix"><span class="c-prompt">PS C:\&gt;</span> mr-ducksafe fix
+
+  1   Git       2.50.0 → 2.56.1.2
+  2   Node.js   22.23.2 → 22.24.0
+
+Which ones to update? <span class="c-s">all</span>
+
+<span class="c-ok">✓</span> Git updated, 1 vulnerability closed
+<span class="c-ok">✓</span> Node.js updated, 1 vulnerability closed</pre></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= DUCK CARD ================= -->
+    <section class="block" id="card" style="padding-top:20px">
+      <div class="wrap">
+        <div class="head center">
+          <h2 data-i18n="duck.title">How is your duck doing?</h2>
+          <p class="lead" data-i18n="duck.lead">Every fix ends with a picture you can share. It contains only counts: no program names, no versions, and nothing is uploaded.</p>
+        </div>
+        <div class="ducks">
+          <figure><img id="duck-before" src="media/card-panicked.png" width="1200" height="630" loading="lazy" alt="A panicking duck: 3 programs have holes that attackers already use"><figcaption data-i18n="duck.before">Before <code>fix</code></figcaption></figure>
+          <figure><img id="duck-after" src="media/card-calm.png" width="1200" height="630" loading="lazy" alt="A relaxed duck with sunglasses: no known vulnerabilities found"><figcaption data-i18n="duck.after">After <code>fix</code></figcaption></figure>
         </div>
       </div>
     </section>
@@ -425,22 +467,22 @@
         <div class="compare">
           <div class="ccard">
             <div class="lbl" data-i18n="feat.nvd">NVD record</div>
-            <p class="raw"><b>CVE-2013-6647</b><br>A use-after-free in AnimationController::endAnimationUpdate in Google Chrome before 32.0.1700.76…</p>
+            <p class="raw"><b>CVE-2025-48384</b><br>When reading a config value, Git strips any trailing carriage return and line feed (CRLF). When writing a config entry, values with a trailing CR are not quoted…</p>
           </div>
           <div class="arrow" aria-hidden="true">→</div>
           <div class="ccard good">
             <div class="lbl">mr-ducksafe</div>
             <div class="verdict">
-              <div class="app"><span class="badge b-crit" style="font:700 13px var(--mono)">CRIT</span>Google Chrome</div>
-              <p class="urg" data-i18n="feat.urg">Update immediately — critical risk.</p>
-              <p class="risk" data-i18n="feat.risk">The application can be hijacked through a memory error.</p>
-              <div class="fixline"><span>winget upgrade --id Google.Chrome</span><button class="copy" data-copy="winget upgrade --id Google.Chrome" data-i18n="copy">Copy</button></div>
+              <div class="app"><span class="badge b-high" style="font:700 13px var(--mono)" data-i18n="feat.sev">HIGH</span>Git</div>
+              <p class="urg" data-i18n="feat.urg">Update now — attackers are already using this.</p>
+              <p class="risk" data-i18n="feat.risk">This version has serious vulnerabilities; an attacker could harm your system.</p>
+              <div class="fixline"><span>mr-ducksafe fix --app "Git"</span><button class="copy" data-copy='mr-ducksafe fix --app "Git"' data-i18n="copy">Copy</button></div>
             </div>
           </div>
         </div>
         <div class="features">
           <div class="feature"><h3 data-i18n="f1.t">Single binary</h3><p data-i18n="f1.d">One <code>.exe</code> — no installer, no runtime, no account.</p></div>
-          <div class="feature"><h3 data-i18n="f2.t">Local history</h3><p data-i18n="f2.d">Every scan is saved to SQLite; <code>history</code> and <code>prune</code> manage it.</p></div>
+          <div class="feature"><h3 data-i18n="f2.t">Local history</h3><p data-i18n="f2.d">Every scan is saved to SQLite; <code>diff</code> shows what changed since the last one.</p></div>
           <div class="feature"><h3 data-i18n="f3.t">Zero telemetry</h3><p data-i18n="f3.d">No machine name, user or IP is ever sent. Results stay in <code>~/.mr-ducksafe</code>.</p></div>
         </div>
       </div>
@@ -462,9 +504,9 @@
             <button role="tab" id="t-codes" aria-controls="p-codes" aria-selected="false" tabindex="-1" data-i18n="ci.codes">Exit codes</button>
           </div>
           <div class="tabpanel" role="tabpanel" id="p-ps" aria-labelledby="t-ps"><pre data-i18n="term.ci"><span class="c-prompt">PS C:\&gt;</span> mr-ducksafe scan --fail-on=high --format=json -o report.json
-<span class="c-ok">✓</span> Scan complete — 143 programs
+<span class="c-ok">✓</span> Scan complete — 265 programs
 <span class="c-ok">✓</span> Matching complete — 21 matches
-<span class="c-ok">✓</span> Done — 525 findings
+<span class="c-ok">✓</span> Done — 483 findings
 <span class="c-dim">Report written: report.json</span>
 <span class="c-prompt">PS C:\&gt;</span> $LASTEXITCODE
 <span class="c-red">1</span>
@@ -488,21 +530,24 @@
           <div class="tabpanel" role="tabpanel" id="p-json" aria-labelledby="t-json" hidden><pre>{
   <span class="c-k">"schemaVersion"</span>: <span class="c-s">"1"</span>,
   <span class="c-k">"scanId"</span>: <span class="c-v">15</span>,
-  <span class="c-k">"appsTotal"</span>: <span class="c-v">143</span>,
-  <span class="c-k">"countsBySeverity"</span>: { <span class="c-k">"critical"</span>: <span class="c-v">7</span>, <span class="c-k">"high"</span>: <span class="c-v">322</span>, <span class="c-k">"medium"</span>: <span class="c-v">163</span>, <span class="c-k">"low"</span>: <span class="c-v">33</span> },
+  <span class="c-k">"appsTotal"</span>: <span class="c-v">265</span>,
+  <span class="c-k">"countsBySeverity"</span>: { <span class="c-k">"critical"</span>: <span class="c-v">8</span>, <span class="c-k">"high"</span>: <span class="c-v">289</span>, <span class="c-k">"medium"</span>: <span class="c-v">158</span>, <span class="c-k">"low"</span>: <span class="c-v">28</span> },
   <span class="c-k">"findings"</span>: [
     {
-      <span class="c-k">"appName"</span>: <span class="c-s">"Google Chrome"</span>,
-      <span class="c-k">"appVersion"</span>: <span class="c-s">"148.0.7778.217"</span>,
-      <span class="c-k">"cveId"</span>: <span class="c-s">"CVE-2013-6647"</span>,
-      <span class="c-k">"severity"</span>: <span class="c-s">"critical"</span>,
-      <span class="c-k">"summary"</span>: <span class="c-s">"A use-after-free in AnimationController::endAnimationUpdate ..."</span>
+      <span class="c-k">"appName"</span>: <span class="c-s">"Git"</span>,
+      <span class="c-k">"appVersion"</span>: <span class="c-s">"2.50.0"</span>,
+      <span class="c-k">"cveId"</span>: <span class="c-s">"CVE-2025-48384"</span>,
+      <span class="c-k">"severity"</span>: <span class="c-s">"high"</span>,
+      <span class="c-k">"fixedVersion"</span>: <span class="c-s">"2.50.1"</span>,
+      <span class="c-k">"kevAdded"</span>: <span class="c-s">"2025-08-25"</span>,
+      <span class="c-k">"epss"</span>: <span class="c-v">0.04508</span>,
+      <span class="c-k">"summary"</span>: <span class="c-s">"Git is a fast, scalable, distributed revision control system ..."</span>
     }
   ]
 }</pre></div>
           <div class="tabpanel" role="tabpanel" id="p-codes" aria-labelledby="t-codes" hidden><pre data-i18n="term.codes"><span class="c-ok">0</span>  Success — the --fail-on threshold was not crossed
 <span class="c-red">1</span>  Threshold crossed (--fail-on) or CLI error
-<span class="c-peach">2</span>  Scan error (NVD unreachable, scanner failed)</pre></div>
+<span class="c-peach">2</span>  Scan error, or --fail-on was set and some apps could not be checked</pre></div>
         </div>
       </div>
     </section>
@@ -513,32 +558,32 @@
         <div class="head center"><h2 data-i18n="tri.title">One scan, three ways to read it</h2></div>
         <div class="tri">
           <article class="tcard">
-            <div class="peek" aria-hidden="true" data-i18n="term.peek1"><span class="c-head">mr-ducksafe — 14 applications need updating</span>
+            <div class="peek" aria-hidden="true" data-i18n="term.peek1"><span class="c-head">mr-ducksafe — 7 applications need updating</span>
 
-  <span class="badge b-crit">CRIT</span>  <span class="c-app">Google Chrome</span>
-          <span class="c-red">1 critical</span> <span class="c-dim">·</span> <span class="c-peach">1 high</span>
-          <span class="c-fix">winget upgrade --id Google.Chrome</span>
+  <span class="badge b-high">HIGH</span>  <span class="c-app">Git</span>
+          <span class="c-peach">1 high</span>
+          <span class="c-fix">winget upgrade --id Git.Git</span>
 
-  <span class="badge b-crit">CRIT</span>  <span class="c-app">AnyDesk</span>
-          <span class="c-red">3 critical</span> <span class="c-dim">·</span> <span class="c-peach">6 high</span></div>
-            <div class="body"><h3 data-i18n="tri.1.t">Guided summary</h3><p data-i18n="tri.1.d">The default view: grouped per app, most critical first, with a fix for each.</p></div>
+  <span class="badge b-crit">CRIT</span>  <span class="c-app">Mozilla Firefox</span>
+          <span class="c-red">7 critical</span> <span class="c-dim">·</span> <span class="c-peach">6 high</span></div>
+            <div class="body"><h3 data-i18n="tri.1.t">Guided summary</h3><p data-i18n="tri.1.d">The default view: grouped per app, most urgent first, with a fix for each.</p></div>
           </article>
           <article class="tcard">
-            <div class="peek" aria-hidden="true"><span class="c-dim">│</span> <span class="c-red">CRIT</span> <span class="c-dim">│</span> Google Chrome <span class="c-dim">│</span> <span class="c-s">CVE-2013-6647</span>  <span class="c-dim">│</span>
-<span class="c-dim">│</span> <span class="c-peach">HIGH</span> <span class="c-dim">│</span> Google Chrome <span class="c-dim">│</span> <span class="c-s">CVE-2009-1598</span>  <span class="c-dim">│</span>
-<span class="c-dim">│</span> <span class="c-amber">MED </span> <span class="c-dim">│</span> Google Chrome <span class="c-dim">│</span> <span class="c-s">CVE-2011-3389</span>  <span class="c-dim">│</span>
-<span class="c-dim">│</span> <span class="c-amber">MED </span> <span class="c-dim">│</span> Google Chrome <span class="c-dim">│</span> <span class="c-s">CVE-2016-7152</span>  <span class="c-dim">│</span>
-<span class="c-dim">│</span> LOW  <span class="c-dim">│</span> Google Chrome <span class="c-dim">│</span> <span class="c-s">CVE-2012-4929</span>  <span class="c-dim">│</span>
-<span class="c-dim">│</span> LOW  <span class="c-dim">│</span> Google Chrome <span class="c-dim">│</span> <span class="c-s">CVE-2015-4000</span>  <span class="c-dim">│</span></div>
-            <div class="body"><h3 data-i18n="tri.2.t">Full CVE table</h3><p data-i18n="tri.2.d"><code>--details</code> lists every CVE; <code>--app "Chrome"</code> narrows it to one application.</p></div>
+            <div class="peek" aria-hidden="true"><span class="c-dim">│</span> <span class="c-red">CRIT</span> <span class="c-dim">│</span> Mozilla Firefox <span class="c-dim">│</span> <span class="c-s">CVE-2026-147124</span> <span class="c-dim">│</span>
+<span class="c-dim">│</span> <span class="c-red">CRIT</span> <span class="c-dim">│</span> Mozilla Firefox <span class="c-dim">│</span> <span class="c-s">CVE-2026-147121</span> <span class="c-dim">│</span>
+<span class="c-dim">│</span> <span class="c-red">CRIT</span> <span class="c-dim">│</span> Mozilla Firefox <span class="c-dim">│</span> <span class="c-s">CVE-2026-147123</span> <span class="c-dim">│</span>
+<span class="c-dim">│</span> <span class="c-red">CRIT</span> <span class="c-dim">│</span> Mozilla Firefox <span class="c-dim">│</span> <span class="c-s">CVE-2026-147130</span> <span class="c-dim">│</span>
+<span class="c-dim">│</span> <span class="c-red">CRIT</span> <span class="c-dim">│</span> Mozilla Firefox <span class="c-dim">│</span> <span class="c-s">CVE-2026-147089</span> <span class="c-dim">│</span>
+<span class="c-dim">│</span> <span class="c-peach">HIGH</span> <span class="c-dim">│</span> Mozilla Firefox <span class="c-dim">│</span> <span class="c-s">CVE-2026-147119</span> <span class="c-dim">│</span></div>
+            <div class="body"><h3 data-i18n="tri.2.t">Full CVE table</h3><p data-i18n="tri.2.d"><code>--details</code> lists every CVE; <code>--app "Firefox"</code> narrows it to one application.</p></div>
           </article>
           <article class="tcard">
             <div class="peek" aria-hidden="true">{
   <span class="c-k">"countsBySeverity"</span>: {
-    <span class="c-k">"critical"</span>: <span class="c-v">7</span>,
-    <span class="c-k">"high"</span>: <span class="c-v">322</span>,
-    <span class="c-k">"medium"</span>: <span class="c-v">163</span>,
-    <span class="c-k">"low"</span>: <span class="c-v">33</span>
+    <span class="c-k">"critical"</span>: <span class="c-v">8</span>,
+    <span class="c-k">"high"</span>: <span class="c-v">289</span>,
+    <span class="c-k">"medium"</span>: <span class="c-v">158</span>,
+    <span class="c-k">"low"</span>: <span class="c-v">28</span>
   },
   <span class="c-k">"findings"</span>: [ ... ]</div>
             <div class="body"><h3 data-i18n="tri.3.t">JSON &amp; Markdown</h3><p data-i18n="tri.3.d"><code>--format=json</code> for scripts and CI, <code>--format=markdown</code> for PR comments and wikis.</p></div>
@@ -562,14 +607,14 @@
           <div>
             <div class="group-title" data-i18n="stats.g1">Clarity</div>
             <div class="scards">
-              <div class="scard"><small data-i18n="stats.s1.k">Sample scan: 525 CVEs →</small><b>14</b><span data-i18n="stats.s1.v">clear actions</span></div>
+              <div class="scard"><small data-i18n="stats.s1.k">Sample scan: 483 CVEs →</small><b>7</b><span data-i18n="stats.s1.v">apps to update</span></div>
               <div class="scard"><small data-i18n="stats.s2.k">Curated mappings</small><b>50</b><span data-i18n="stats.s2.v">popular Windows apps</span></div>
             </div>
           </div>
           <div>
             <div class="group-title" data-i18n="stats.g2">Speed &amp; privacy</div>
             <div class="scards">
-              <div class="scard"><small data-i18n="stats.s3.k">With a free NVD key</small><b>~15s</b><span data-i18n="stats.s3.v">for a full scan</span></div>
+              <div class="scard"><small data-i18n="stats.s3.k">With a free NVD key</small><b>~20s</b><span data-i18n="stats.s3.v">for the first scan, then about 1s</span></div>
               <div class="scard"><small data-i18n="stats.s4.k">Telemetry sent</small><b>0</b><span data-i18n="stats.s4.v">bytes, ever</span></div>
             </div>
           </div>
@@ -659,8 +704,8 @@
         "skip": "İçeriğe geç",
         "nav.how": "Nasıl çalışır", "nav.features": "Özellikler", "nav.outputs": "Çıktılar ve CI", "nav.start": "Başlarken", "nav.download": "İndir",
         "hero.title": "<em>Yüzlerce güvenlik açığını</em> kısa bir aksiyon listesine çeviren CVE tarayıcı",
-        "hero.example": "Gerçek bir geliştirici bilgisayarından örnek: <b>525</b> bilinen CVE → <b>14</b> aksiyon.",
-        "hero.lead": "mr-ducksafe, Windows'ta kurulu yazılımları tarar, resmi NVD veritabanıyla karşılaştırır ve önce neyi, nasıl güncellemen gerektiğini sade bir dille söyler.",
+        "hero.example": "Gerçek bir geliştirici bilgisayarından örnek: <b>483</b> bilinen CVE → <b>7</b> güncelleme.",
+        "hero.lead": "mr-ducksafe, Windows'ta kurulu yazılımları tarar, resmi NVD veritabanıyla karşılaştırır ve önce neyi güncellemen gerektiğini sade bir dille söyler. Sonra seçtiklerini günceller ve açıkların kapandığını kontrol eder.",
         "hero.cta": "Windows için indir", "hero.cta2": "GitHub'da incele",
         "hero.apps": "50 popüler Windows uygulamasını kontrol eder, örneğin",
         "how.title": "mr-ducksafe nasıl çalışır",
@@ -672,33 +717,42 @@
         "how.c2.name": "NVD sorgusu", "how.c2.title": "Kurulu sürümün için resmi CVE verisi",
         "how.c2.l1": "NVD CVE API 2.0'ı sorgular — masaüstü yazılımları için doğru kaynak",
         "how.c2.l2": "Her CVE'nin etkilediği sürüm aralığını senin kurulu sürümünle karşılaştırır",
-        "how.c2.l3": "Bilgisayarından yalnızca anonim <code>{vendor, product, version}</code> çıkar",
-        "how.c2.viz": "Bu sürümü 12 CVE etkiliyor",
+        "how.c2.l3": "Yalnızca <code>vendor:product</code> biçiminde ürün adı gönderilir; sürümler bilgisayarında karşılaştırılır",
+        "how.c2.viz": "Bu sürümü 19 CVE etkiliyor",
         "how.c3.name": "Rehberli rapor", "how.c3.title": "Yüzlerce CVE, birkaç net aksiyon",
-        "how.c3.l1": "Bulgular uygulama bazında gruplanır, en kritik olan en üstte",
+        "how.c3.l1": "Bulgular uygulama bazında gruplanır; saldırganların zaten kullandıkları en üstte",
         "how.c3.l2": "Aciliyet ve risk sade bir dille anlatılır",
         "how.c3.l3": "Her bulgu için bir <code>winget upgrade</code> komutu ya da güncelleme linki",
+        "how.c4.name": "Düzelt ve doğrula", "how.c4.title": "Açığı kapatır ve kapandığını gösterir",
+        "how.c4.l1": "<code>fix</code> hangi programların güncelleneceğini sorar; sen seçmeden hiçbir şey değişmez",
+        "how.c4.l2": "Güncellemeyi Windows'un kendi paket yöneticisi winget kurar",
+        "how.c4.l3": "Ardından yeniden tarar: ✓ açığın gerçekten kapandığını gösterir",
+        "demo.note": "Tara, seç, düzelt, kontrol et: örnek bir bilgisayarda programın kendisi.",
+        "demo.yt": "2 dakikalık tanıtımı izle (İngilizce, v0.1 ile çekildi)",
+        "duck.title": "Senin ördeğin ne durumda?",
+        "duck.lead": "Her düzeltmenin sonunda paylaşabileceğin bir resim çıkar. Üzerinde yalnızca sayılar vardır: program adı ve sürüm yazmaz, hiçbir yere yüklenmez.",
+        "duck.before": "<code>fix</code> öncesi", "duck.after": "<code>fix</code> sonrası",
         "more": "Daha fazla bilgi",
         "feat.eyebrow": "Jargon değil, sade dil",
         "feat.title": "Ne anlama geldiğini ve ne yapman gerektiğini söyler",
         "feat.lead": "NVD kayıtları güvenlik araştırmacıları için yazılır. mr-ducksafe bunları anlayabileceğin bir riske ve çalıştırabileceğin bir komuta çevirir.",
-        "feat.nvd": "NVD kaydı", "feat.urg": "Acilen güncelle — kritik risk.", "feat.risk": "Bellek hatası yoluyla uygulama ele geçirilebilir.",
+        "feat.nvd": "NVD kaydı", "feat.sev": "YÜKS", "feat.urg": "Hemen güncelle — saldırganlar bunu zaten kullanıyor.", "feat.risk": "Bu sürümde ciddi güvenlik açıkları var; saldırgan sisteminize zarar verebilir.",
         "copy": "Kopyala",
         "f1.t": "Tek dosya", "f1.d": "Tek bir <code>.exe</code> — kurulum, runtime ya da hesap yok.",
-        "f2.t": "Yerel geçmiş", "f2.d": "Her tarama SQLite'a kaydedilir; <code>history</code> ve <code>prune</code> ile yönetilir.",
+        "f2.t": "Yerel geçmiş", "f2.d": "Her tarama SQLite'a kaydedilir; <code>diff</code> öncekinden beri ne değiştiğini gösterir.",
         "f3.t": "Sıfır telemetri", "f3.d": "Makine adı, kullanıcı ya da IP asla gönderilmez. Sonuçlar <code>~/.mr-ducksafe</code> içinde kalır.",
         "ci.title": "Terminalin ve pipeline'ın için",
         "ci.lead": "Bulgular eşiği aşınca build'i kır, JSON raporu artifact olarak sakla, aynı sonuçları masanda tablo olarak oku.",
         "ci.codes": "Çıkış kodları",
         "tri.title": "Tek tarama, üç farklı okuma",
-        "tri.1.t": "Rehberli özet", "tri.1.d": "Varsayılan görünüm: uygulama bazında, en kritik en üstte, her biri için bir çözüm.",
-        "tri.2.t": "Tam CVE tablosu", "tri.2.d": "<code>--details</code> tüm CVE'leri listeler; <code>--app \"Chrome\"</code> tek uygulamaya daraltır.",
+        "tri.1.t": "Rehberli özet", "tri.1.d": "Varsayılan görünüm: uygulama bazında, en acil olan en üstte, her biri için bir çözüm.",
+        "tri.2.t": "Tam CVE tablosu", "tri.2.d": "<code>--details</code> tüm CVE'leri listeler; <code>--app \"Firefox\"</code> tek uygulamaya daraltır.",
         "tri.3.t": "JSON ve Markdown", "tri.3.d": "Script ve CI için <code>--format=json</code>, PR yorumu ve wiki için <code>--format=markdown</code>.",
         "stats.eyebrow": "Rakamlarla", "stats.title": "Gerçek bir geliştirici bilgisayarında tek bir tarama",
         "stats.g1": "Netlik", "stats.g2": "Hız ve gizlilik",
-        "stats.s1.k": "Örnek tarama: 525 CVE →", "stats.s1.v": "net aksiyona",
+        "stats.s1.k": "Örnek tarama: 483 CVE →", "stats.s1.v": "güncellenecek uygulama",
         "stats.s2.k": "Hazır eşleme", "stats.s2.v": "popüler Windows uygulaması",
-        "stats.s3.k": "Ücretsiz NVD key ile", "stats.s3.v": "tam tarama",
+        "stats.s3.k": "Ücretsiz NVD key ile", "stats.s3.v": "ilk tarama, sonrakiler yaklaşık 1 sn",
         "stats.s4.k": "Gönderilen telemetri", "stats.s4.v": "bayt, hiçbir zaman",
         "gs.eyebrow": "Başlarken", "gs.title": "Bir dakikada hazır",
         "gs.lead": "MIT lisanslı, ücretsiz ve açık kaynak. Hesap yok, kurulum yok.",
@@ -714,10 +768,11 @@
         "foot.tm": "Ürün adları ve logoları sahiplerinin ticari markalarıdır. İkonlar: Simple Icons (CC0).",
         "foot.c1": "Ürün", "foot.c2": "Proje", "foot.c3": "Diğer", "foot.rel": "Sürümler", "foot.issues": "Sorunlar", "foot.lic": "MIT Lisansı", "foot.nvd": "NVD",
         /* terminal blocks show the tool's real Turkish output */
-        "term.summary": '<span class="c-prompt">PS C:\\&gt;</span> mr-ducksafe scan\n\n<span class="c-head">mr-ducksafe — güncellenmesi gereken 14 yazılım (525 açık)</span>\n\n  <span class="badge b-crit">KRIT</span>  <span class="c-app">Google Chrome</span>  <span class="c-dim">148.0.7778.217</span>\n          <span class="c-red">1 kritik</span> <span class="c-dim">·</span> <span class="c-peach">1 yüksek</span> <span class="c-dim">·</span> <span class="c-amber">6 orta</span> <span class="c-dim">·</span> <span class="c-dim">4 düşük</span>\n          <span class="c-dim">Aciliyet:</span> <span class="c-red">Acilen güncelle — kritik risk.</span>\n          <span class="c-dim">Risk:    </span> Bellek hatası yoluyla uygulama ele geçirilebilir.\n          <span class="c-dim">Çözüm:   </span> <span class="c-fix">winget upgrade --id Google.Chrome</span>',
-        "term.ci": '<span class="c-prompt">PS C:\\&gt;</span> mr-ducksafe scan --fail-on=high --format=json -o report.json\n<span class="c-ok">✓</span> Tarama tamamlandı — 143 program\n<span class="c-ok">✓</span> Eşleştirme tamamlandı — 21 eşleşme\n<span class="c-ok">✓</span> Tamamlandı — 525 bulgu\n<span class="c-dim">Rapor yazıldı: report.json</span>\n<span class="c-prompt">PS C:\\&gt;</span> $LASTEXITCODE\n<span class="c-red">1</span>\n<span class="c-dim"># yüksek+ bulgu var → exit 1 → pipeline \'failed\'</span>',
-        "term.codes": '<span class="c-ok">0</span>  Başarılı — --fail-on eşiği aşılmadı\n<span class="c-red">1</span>  Eşik aşıldı (--fail-on) veya CLI hatası\n<span class="c-peach">2</span>  Tarama hatası (NVD erişilemedi, tarayıcı başarısız)',
-        "term.peek1": '<span class="c-head">mr-ducksafe — güncellenmesi gereken 14 yazılım</span>\n\n  <span class="badge b-crit">KRIT</span>  <span class="c-app">Google Chrome</span>\n          <span class="c-red">1 kritik</span> <span class="c-dim">·</span> <span class="c-peach">1 yüksek</span>\n          <span class="c-fix">winget upgrade --id Google.Chrome</span>\n\n  <span class="badge b-crit">KRIT</span>  <span class="c-app">AnyDesk</span>\n          <span class="c-red">3 kritik</span> <span class="c-dim">·</span> <span class="c-peach">6 yüksek</span>'
+        "term.summary": '<span class="c-prompt">PS C:\\&gt;</span> mr-ducksafe scan\n\n<span class="c-head">mr-ducksafe — güncellenmesi gereken 7 yazılım (483 açık)</span>\n\n  <span class="badge b-high">YÜKS</span>  <span class="c-app">Git</span>  <span class="c-dim">2.50.0</span>\n     <span class="c-peach">1 yüksek</span>\n     <span class="c-dim">Aciliyet:</span> <span class="c-red">Hemen güncelle — saldırganlar bunu zaten kullanıyor.</span>\n     <span class="c-dim">Sömürü:  </span> saldırılarda kullanılıyor: CVE-2025-48384\n     <span class="c-dim">Çözüm:   </span> <span class="c-fix">winget upgrade --id Git.Git</span>',
+        "term.fix": '<span class="c-prompt">PS C:\\&gt;</span> mr-ducksafe fix\n\n  1   Git       2.50.0 → 2.56.1.2\n  2   Node.js   22.23.2 → 22.24.0\n\nHangileri güncellensin? <span class="c-s">hepsi</span>\n\n<span class="c-ok">✓</span> Git güncellendi, 1 açık kapandı\n<span class="c-ok">✓</span> Node.js güncellendi, 1 açık kapandı',
+        "term.ci": '<span class="c-prompt">PS C:\\&gt;</span> mr-ducksafe scan --fail-on=high --format=json -o report.json\n<span class="c-ok">✓</span> Tarama tamamlandı — 265 program\n<span class="c-ok">✓</span> Eşleştirme tamamlandı — 21 eşleşme\n<span class="c-ok">✓</span> Tamamlandı — 483 bulgu\n<span class="c-dim">Rapor yazıldı: report.json</span>\n<span class="c-prompt">PS C:\\&gt;</span> $LASTEXITCODE\n<span class="c-red">1</span>\n<span class="c-dim"># yüksek+ bulgu var → exit 1 → pipeline \'failed\'</span>',
+        "term.codes": '<span class="c-ok">0</span>  Başarılı — --fail-on eşiği aşılmadı\n<span class="c-red">1</span>  Eşik aşıldı (--fail-on) veya CLI hatası\n<span class="c-peach">2</span>  Tarama hatası veya --fail-on verildi ama bazı uygulamalar kontrol edilemedi',
+        "term.peek1": '<span class="c-head">mr-ducksafe — güncellenmesi gereken 7 yazılım</span>\n\n  <span class="badge b-high">YÜKS</span>  <span class="c-app">Git</span>\n          <span class="c-peach">1 yüksek</span>\n          <span class="c-fix">winget upgrade --id Git.Git</span>\n\n  <span class="badge b-crit">KRIT</span>  <span class="c-app">Mozilla Firefox</span>\n          <span class="c-red">7 kritik</span> <span class="c-dim">·</span> <span class="c-peach">6 yüksek</span>'
       };
       var META = {
         en: { title: document.title, desc: document.querySelector('meta[name="description"]').content },
@@ -728,10 +783,22 @@
       var EN = {};
       nodes.forEach(function (n) { var k = n.getAttribute('data-i18n'); if (!(k in EN)) EN[k] = n.innerHTML; });
 
+      var demo = document.getElementById('demo');
+      function play() { var p = demo.play(); if (p) p.catch(function () {}); }
+      var ducks = [
+        [document.getElementById('duck-before'), 'card-panicked', { tr: 'Panikleyen ördek: 3 programda saldırganların kullandığı açık var' }],
+        [document.getElementById('duck-after'), 'card-calm', { tr: 'Güneş gözlüklü rahat ördek: bilinen bir açık bulunmadı' }]
+      ];
+      ducks.forEach(function (d) { d[2].en = d[0].alt; });
+
       function apply(lang) {
         var dict = lang === 'tr' ? TR : EN;
         nodes.forEach(function (n) { var k = n.getAttribute('data-i18n'); if (dict[k] != null) n.innerHTML = dict[k]; });
         document.documentElement.lang = lang;
+        var ext = lang === 'tr' ? '.tr' : '';
+        demo.poster = 'media/demo' + ext + '.png';
+        if (demo.getAttribute('src') !== 'media/demo' + ext + '.mp4') { var on = !demo.paused; demo.src = 'media/demo' + ext + '.mp4'; if (on) play(); }
+        ducks.forEach(function (d) { d[0].src = 'media/' + d[1] + ext + '.png'; d[0].alt = d[2][lang]; });
         document.title = META[lang].title;
         document.querySelector('meta[name="description"]').content = META[lang].desc;
         document.querySelectorAll('.lang button').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-lang') === lang ? 'true' : 'false'); });
@@ -787,6 +854,11 @@
       nav.querySelectorAll('#menu a').forEach(function (a) { a.addEventListener('click', function () { nav.classList.remove('open'); mb.setAttribute('aria-expanded', 'false'); }); });
 
       apply(pick());
+
+      /* the demo plays while it is on screen, unless the visitor prefers less motion */
+      if ('IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        new IntersectionObserver(function (e) { if (e[0].isIntersecting) play(); else demo.pause(); }, { threshold: 0.4 }).observe(demo);
+      }
 
       /* sticky nav: solid background once the page scrolls */
       var bar = document.querySelector('.topbar');

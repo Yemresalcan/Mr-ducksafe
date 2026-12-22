@@ -18,7 +18,7 @@
 
 <br>
 
-<img src="docs/demo.gif" alt="mr-ducksafe canlı demo — scan / --app / history / --fail-on" width="960">
+<img src="docs/demo.tr.gif" alt="Demo: scan üç açıklı uygulama bulur, fix günceller ve rahat ördek kartı açılır" width="960">
 
 </div>
 
@@ -28,7 +28,7 @@
 
 <a href="https://youtu.be/khb8hNfTLYg"><img src="docs/media/thumbnail.png" alt="mr-ducksafe tanıtım videosu — yüzlerce CVE → birkaç aksiyon" width="720"></a>
 
-- ▶️ **YouTube (1:59):** [https://youtu.be/khb8hNfTLYg](https://youtu.be/khb8hNfTLYg) — sorun, nasıl çalışır, canlı demo, CI kullanımı, gizlilik
+- ▶️ **YouTube (1:59):** [https://youtu.be/khb8hNfTLYg](https://youtu.be/khb8hNfTLYg) — sorun, nasıl çalışır, canlı demo, CI kullanımı, gizlilik (`fix` ve `card` gelmeden önce, v0.1 ile çekildi)
 - 📱 **Shorts (0:36, dikey):** [docs/media/mr-ducksafe-short.mp4](docs/media/mr-ducksafe-short.mp4)
 
 Videolar İngilizce seslendirmeli ve İngilizce ekran yazılıdır (terminal sahneleri İngilizce README'deki (`README.md`) gibi İngilizceye çevrilmiş çıktıyı gösterir). Hepsi kodla üretilir — bkz. [Tanıtım materyallerini yeniden üretmek](#tanıtım-materyallerini-yeniden-üretmek).
@@ -512,6 +512,12 @@ goreleaser release --snapshot --clean
 ```
 
 ### Tanıtım materyallerini yeniden üretmek
+
+En üstteki demo, programın örnek bir bilgisayardaki kendi çıktısından çizilir; `scan`, `fix` veya `card` metinlerini değiştirince yeniden üret (Go, Python 3.10+, Pillow, ffmpeg gerekir):
+
+```sh
+python scripts/demo/render_gif.py                   # GIF'ler + site videoları, İngilizce ve Türkçe
+```
 
 README'deki thumbnail ve `docs/media/` altındaki videolar kodla üretilir (Python 3.10+, Pillow, numpy, ffmpeg gerekir):
 

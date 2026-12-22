@@ -1,193 +1,188 @@
-"""Render a typewriter-style terminal demo GIF for mr-ducksafe.
+"""Render the terminal demo: docs/demo.gif, docs/demo.tr.gif and the MP4
+versions for the website.
 
-Reads pre-captured command outputs and produces docs/demo.gif.
-No screen recording — frames are rendered with Pillow.
+The text is not written by hand. TestDemoOutput (internal/cmd/demo_test.go)
+runs the real commands on an example PC; this script only types and draws the
+result. Needs Go, Python 3.10+, Pillow, ffmpeg and a monospace font.
+
+    python scripts/demo/render_gif.py
+    python scripts/demo/render_gif.py preview DIR   # a few stills instead
 """
 from __future__ import annotations
 
 import os
+import re
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
-import numpy as np
 from PIL import Image, ImageDraw, ImageFont
-import imageio.v2 as imageio
 
-ROOT = Path(__file__).resolve().parent
-PROJECT = ROOT.parent.parent
-CAPS = ROOT
-OUT = PROJECT / "docs" / "demo.gif"
+ROOT = Path(__file__).resolve().parent.parent.parent
+W, H = 1200, 720
+BAR, PAD, SIZE, LINE = 40, 26, 19, 27
+ROWS = (H - BAR - 2 * 16) // LINE
+FPS = 25
 
-WIDTH, HEIGHT = 1280, 700
-FONT_SIZE = 14
-LEFT_PAD, TOP_PAD = 14, 12
-LINE_SPACING = 6
+# Colors of ducksafe.yesoftware.dev
+BG, TOP, TEXT, FAINT = (11, 15, 20), (18, 25, 34), (205, 214, 226), (118, 130, 148)
+WHITE, YELLOW = (255, 255, 255), (255, 201, 60)
+ANSI = {
+    "31": (243, 139, 168), "91": (243, 139, 168), "32": (166, 227, 161), "92": (166, 227, 161),
+    "33": (249, 226, 175), "93": (249, 226, 175), "34": (137, 180, 250), "94": (137, 180, 250),
+    "35": (203, 166, 247), "95": (203, 166, 247), "36": (94, 234, 212), "96": (94, 234, 212),
+}
+PROMPT = r"PS C:\> "
 
-# Catppuccin Mocha-ish palette
-BG       = (30, 30, 46)
-FG       = (205, 214, 244)
-PROMPT   = (137, 220, 235)   # cyan
-CMD      = (245, 224, 220)   # cream
-KRIT     = (243, 139, 168)   # red
-YUKS     = (250, 179, 135)   # orange
-ORTA     = (249, 226, 175)   # yellow
-DUSK     = (147, 153, 178)   # gray
-HEADER   = (203, 166, 247)   # purple
-ACCENT   = (148, 226, 213)   # teal
-DIM      = (108, 112, 134)
-GREEN    = (166, 227, 161)
-RED_HOT  = (243, 139, 168)
+FONTS = [r"C:\Windows\Fonts\CascadiaMono.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", "/System/Library/Fonts/Menlo.ttc"]
+FONT = ImageFont.truetype(next(p for p in FONTS if os.path.exists(p)), SIZE)
+CELL = FONT.getlength("M")
 
-# Try a few monospace fonts in order of preference.
-FONT_CANDIDATES = [
-    r"C:\Windows\Fonts\CascadiaMono.ttf",
-    r"C:\Windows\Fonts\CascadiaCode.ttf",
-    r"C:\Windows\Fonts\consola.ttf",
-    r"C:\Windows\Fonts\cour.ttf",
-]
-FONT_BOLD_CANDIDATES = [
-    r"C:\Windows\Fonts\CascadiaMono-Bold.ttf",
-    r"C:\Windows\Fonts\consolab.ttf",
-    r"C:\Windows\Fonts\courbd.ttf",
-]
+Line = list  # of (text, color) runs
 
-def load_font(candidates, size):
-    for p in candidates:
-        if os.path.exists(p):
-            return ImageFont.truetype(p, size)
-    return ImageFont.load_default()
 
-FONT = load_font(FONT_CANDIDATES, FONT_SIZE)
-FONT_BOLD = load_font(FONT_BOLD_CANDIDATES, FONT_SIZE)
+def parse(text: str) -> list[Line]:
+    """Turn the program's own ANSI colors into colored runs."""
+    lines, color, bold, dim = [], None, False, False
+    for raw in text.replace("\r", "").rstrip("\n").split("\n"):
+        runs: Line = []
+        for part in re.split(r"(\x1b\[[\d;]*m)", raw):
+            if part.startswith("\x1b["):
+                for code in part[2:-1].split(";"):
+                    if code in ("", "0"):
+                        color, bold, dim = None, False, False
+                    elif code == "1":
+                        bold = True
+                    elif code == "2":
+                        dim = True
+                    elif code == "22":
+                        bold = dim = False
+                    else:
+                        color = ANSI.get(code, color)
+            elif part:
+                runs.append((part, color or (WHITE if bold else FAINT if dim else TEXT)))
+        lines.append(runs)
+    return lines
 
-# Measure character cell.
-bbox = FONT.getbbox("M")
-CHAR_W = bbox[2] - bbox[0]
-CHAR_H = (bbox[3] - bbox[1]) + LINE_SPACING
-ROWS = (HEIGHT - 2 * TOP_PAD) // CHAR_H
 
-PROMPT_STR = "PS F:\\mr-ducksafe> "
+class Demo:
+    def __init__(self) -> None:
+        self.lines: list[Line] = []
+        self.frames: list[tuple[Image.Image, int]] = []  # image, milliseconds
 
-def line_color(text: str):
-    s = text.lstrip()
-    if s.startswith("KRIT"): return KRIT
-    if s.startswith("YÜKS") or s.startswith("YUKS"): return YUKS
-    if s.startswith("ORTA"): return ORTA
-    if s.startswith("DÜŞK") or s.startswith("DUSK"): return DUSK
-    if "Aciliyet:" in s: return DIM
-    if "Risk:" in s: return DIM
-    if "Çözüm:" in s or "Cozum:" in s: return ACCENT
-    if s.startswith("mr-ducksafe —") or s.startswith("mr-ducksafe scan #"):
-        return HEADER
-    if "Bulgular:" in s: return HEADER
-    if "Detay:" in s: return DIM
-    return FG
+    def draw(self, cursor: bool = False) -> Image.Image:
+        img = Image.new("RGB", (W, H), BG)
+        d = ImageDraw.Draw(img)
+        d.rectangle((0, 0, W, BAR), fill=TOP)
+        for i, c in enumerate(("31", "33", "32")):
+            d.ellipse((20 + i * 24, 14, 32 + i * 24, 26), fill=ANSI[c])
+        title = "mr-ducksafe"
+        d.text(((W - d.textlength(title, FONT)) / 2, BAR / 2), title, FAINT, FONT, anchor="lm")
+        x = PAD
+        for row, runs in enumerate(self.lines[-ROWS:]):
+            x, y = PAD, BAR + 16 + row * LINE
+            for text, color in runs:
+                d.text((x, y), text, color, FONT)
+                x += CELL * len(text)
+        if cursor:
+            y = BAR + 16 + (min(len(self.lines), ROWS) - 1) * LINE
+            d.rectangle((x + 1, y + 2, x + CELL, y + LINE - 4), fill=YELLOW)
+        return img
 
-# Buffer of fully-committed lines: list[(text, color)]
-buffer: list[tuple[str, tuple[int,int,int]]] = []
-frames: list[Image.Image] = []
+    def show(self, ms: int, cursor: bool = False) -> None:
+        self.frames.append((self.draw(cursor), ms))
 
-def render_buffer(extra_line: tuple[str, tuple[int,int,int]] | None = None, cursor: bool = False):
-    img = Image.new("RGB", (WIDTH, HEIGHT), BG)
-    draw = ImageDraw.Draw(img)
+    def type(self, text: str, pause: int = 500) -> None:
+        """Type onto the last line."""
+        self.show(700, cursor=True)
+        self.lines[-1] = self.lines[-1] + [("", YELLOW)]
+        for i in range(1, len(text) + 1):
+            self.lines[-1][-1] = (text[:i], YELLOW)
+            self.show(60, cursor=True)
+        self.show(pause, cursor=True)
 
-    # Title bar
-    draw.rectangle([(0, 0), (WIDTH, 26)], fill=(17, 17, 27))
-    draw.ellipse([(10, 8), (20, 18)], fill=(243, 139, 168))
-    draw.ellipse([(28, 8), (38, 18)], fill=(249, 226, 175))
-    draw.ellipse([(46, 8), (56, 18)], fill=(166, 227, 161))
-    draw.text((WIDTH//2 - 50, 6), "mr-ducksafe", fill=DIM, font=FONT)
+    def command(self, text: str) -> None:
+        self.lines.append([(PROMPT, ANSI["36"])])
+        self.type(text)
 
-    content_top = 32
-    visible = list(buffer)
-    if extra_line is not None:
-        visible.append(extra_line)
-    visible = visible[-(ROWS-2):]
+    def output(self, lines: list[Line]) -> None:
+        for runs in lines:
+            line = "".join(t for t, _ in runs)
+            answer = re.match(r"(.*)\x1f(.*)\x1f", line)
+            if answer:
+                self.lines.append([(answer[1], TEXT)])
+                self.show(1800)
+                self.type(answer[2], 700)
+                continue
+            self.lines.append(runs)
+            working = line.endswith("...")
+            done = line.startswith("✓")
+            self.show(1100 if working else 380 if done else 50)
 
-    for i, (text, color) in enumerate(visible):
-        y = content_top + i * CHAR_H
-        draw.text((LEFT_PAD, y), text, fill=color, font=FONT)
+    def popup(self, card: Image.Image) -> None:
+        """The card opens over the terminal, as it does on Windows."""
+        base = Image.blend(self.draw(), Image.new("RGB", (W, H), (0, 0, 0)), 0.55)
+        for step, ms in ((0.86, 40), (0.94, 40), (0.99, 40), (1.0, 5200)):
+            w = int(980 * step)
+            h = int(w * card.height / card.width)
+            img = base.copy()
+            img.paste(card.resize((w, h), Image.LANCZOS), ((W - w) // 2, (H - h) // 2 + 6))
+            self.frames.append((img, ms))
 
-    if cursor and visible:
-        last_text = visible[-1][0]
-        cx = LEFT_PAD + len(last_text) * CHAR_W
-        cy = content_top + (len(visible) - 1) * CHAR_H
-        draw.rectangle([(cx, cy + 2), (cx + CHAR_W - 1, cy + CHAR_H - 2)], fill=FG)
-    return img
 
-def snap(extra=None, cursor=False, repeat=1):
-    img = render_buffer(extra, cursor)
-    for _ in range(repeat):
-        frames.append(img)
+def build(lang: str, src: Path) -> Demo:
+    d = Demo()
+    d.command("mr-ducksafe scan")
+    d.output(parse((src / f"{lang}-scan.txt").read_text(encoding="utf-8")))
+    d.show(4200)
+    d.lines = []
+    d.command("mr-ducksafe fix")
+    d.output(parse((src / f"{lang}-fix.txt").read_text(encoding="utf-8")))
+    d.show(1800)
+    d.popup(Image.open(src / f"{lang}-card.png").convert("RGB"))
+    return d
 
-def commit_line(text: str, color=None):
-    buffer.append((text, color or line_color(text)))
 
-def type_command(cmd: str, *, step=2):
-    """Render typewriter typing of cmd, then commit the full prompt+cmd."""
-    snap(extra=(PROMPT_STR, PROMPT), cursor=True, repeat=4)
-    for i in range(0, len(cmd) + 1, step):
-        partial = PROMPT_STR + cmd[:i]
-        snap(extra=(partial, CMD), cursor=True, repeat=1)
-    # final committed line
-    commit_line(PROMPT_STR + cmd, CMD)
-    snap(repeat=2)
+def save_gif(d: Demo, out: Path) -> None:
+    # One palette for all frames keeps the file small and free of flicker.
+    sample = Image.new("RGB", (W, H * 2))
+    sample.paste(d.frames[len(d.frames) // 3][0], (0, 0))
+    sample.paste(d.frames[-1][0], (0, H))
+    palette = sample.quantize(128, method=Image.Quantize.MEDIANCUT)
+    imgs = [f.quantize(palette=palette, dither=Image.Dither.NONE) for f, _ in d.frames]
+    imgs[0].save(out, save_all=True, append_images=imgs[1:], duration=[ms for _, ms in d.frames], loop=0, optimize=False)
 
-def reveal_file(path: Path, *, max_lines: int = 22, hold: int = 8):
-    text = path.read_text(encoding="utf-8", errors="replace")
-    lines = text.splitlines()
-    # Drop trailing empty lines
-    while lines and not lines[-1].strip():
-        lines.pop()
-    truncated = False
-    if len(lines) > max_lines:
-        lines = lines[:max_lines]
-        truncated = True
-    for ln in lines:
-        commit_line(ln)
-        snap(repeat=1)
-    if truncated:
-        commit_line("  ...", DIM)
-        snap(repeat=2)
-    snap(repeat=hold)
 
-def spinner_pause(label: str, ticks: int = 6):
-    glyphs = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
-    for i in range(ticks):
-        snap(extra=(f"  {glyphs[i % len(glyphs)]} {label}", DIM), cursor=False, repeat=1)
+def save_mp4(d: Demo, out: Path) -> None:
+    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
+           "-c:v", "libx264", "-crf", "24", "-preset", "slow", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out)]
+    p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+    clock = shown = 0.0
+    for img, ms in d.frames:
+        clock += ms
+        while shown < clock:
+            p.stdin.write(img.tobytes())
+            shown += 1000 / FPS
+    p.stdin.close()
+    if p.wait():
+        sys.exit("ffmpeg failed")
 
-def blank_line():
-    commit_line("", FG)
-    snap(repeat=1)
 
-# === SCENARIO 1: full scan (guided summary) ============================
-type_command("mr-ducksafe scan")
-spinner_pause("NVD'den CVE verisi çekiliyor...", ticks=10)
-reveal_file(CAPS / "01-scan.txt", max_lines=22, hold=12)
+def main() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        subprocess.run(["go", "test", "./internal/cmd", "-run", "TestDemoOutput", "-count=1"], cwd=ROOT, check=True, env={**os.environ, "DEMO_DIR": tmp})
+        for lang, suffix in (("en", ""), ("tr", ".tr")):
+            d = build(lang, Path(tmp))
+            print(lang, len(d.frames), "frames,", sum(ms for _, ms in d.frames) / 1000, "s")
+            if sys.argv[1:2] == ["preview"]:
+                for i in (18, len(d.frames) // 3, len(d.frames) * 3 // 5, -5, -1):
+                    d.frames[i][0].save(Path(sys.argv[2]) / f"{lang}{i}.png")
+                continue
+            save_gif(d, ROOT / "docs" / f"demo{suffix}.gif")
+            save_mp4(d, ROOT / "docs" / "media" / f"demo{suffix}.mp4")
+            d.frames[-1][0].save(ROOT / "docs" / "media" / f"demo{suffix}.png", optimize=True)
 
-# === SCENARIO 2: filter to Chrome ======================================
-blank_line()
-type_command('mr-ducksafe scan --app "Chrome"')
-spinner_pause("Chrome taranıyor...", ticks=4)
-reveal_file(CAPS / "02-chrome.txt", max_lines=18, hold=10)
 
-# === SCENARIO 3: history ==============================================
-blank_line()
-type_command("mr-ducksafe history --limit 5")
-reveal_file(CAPS / "03-history.txt", max_lines=12, hold=8)
-
-# === SCENARIO 4: fail-on=high (CI use-case) ============================
-blank_line()
-type_command("mr-ducksafe scan --fail-on=high")
-spinner_pause("Tarama + eşik kontrolü...", ticks=5)
-reveal_file(CAPS / "04-failon.txt", max_lines=16, hold=4)
-commit_line("[exit code: 1]  →  CI bu işi 'failed' olarak işaretler.", RED_HOT)
-snap(repeat=20)
-
-# === EXPORT ============================================================
-print(f"frames: {len(frames)}, char cell: {CHAR_W}x{CHAR_H}, rows: {ROWS}")
-np_frames = [np.array(f) for f in frames]
-# duration: per-frame in seconds (v2 API). 0.07s/frame ≈ 14 fps.
-imageio.mimsave(OUT, np_frames, duration=0.07, loop=0, subrectangles=True)
-size = OUT.stat().st_size
-print(f"wrote {OUT} ({size/1024:.0f} KB)")
+if __name__ == "__main__":
+    main()
