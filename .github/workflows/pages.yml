@@ -30,7 +30,9 @@ jobs:
           cp -r site/. _site/
           cp docs/media/thumbnail.png \
              docs/media/mr-ducksafe-youtube.mp4 \
-             docs/media/mr-ducksafe-short.mp4 _site/media/
+             docs/media/mr-ducksafe-short.mp4 \
+             docs/media/demo*.* \
+             docs/media/card-*.png _site/media/
 
       - uses: actions/configure-pages@v5
 
