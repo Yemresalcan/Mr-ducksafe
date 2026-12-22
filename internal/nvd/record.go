@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/yemresalcan/mr-ducksafe/internal/vuln"
 )
@@ -19,6 +20,7 @@ type nvdResponse struct {
 
 type nvdCVE struct {
 	ID             string `json:"id"`
+	Published      string `json:"published"`
 	CISAExploitAdd string `json:"cisaExploitAdd"` // set when the CVE is in CISA's KEV catalog
 	Descriptions   []struct {
 		Lang  string `json:"lang"`
@@ -101,8 +103,15 @@ func cpeAttr(cpe string, i int) string {
 
 var preRelease = regexp.MustCompile(`^(alpha|beta|rc|pre|dev)`)
 
+// unversionedMaxAge limits records that claim "every version" is affected.
+// Those are entries NVD never added version data to; without a limit a CVE
+// from 2007 would be reported for a browser released this year.
+const unversionedMaxAge = 2 * 365 * 24 * time.Hour
+
 // newRecord keeps the ranges of cve that can apply to cpe on Windows.
-func newRecord(cve nvdCVE, cpe string) (record, bool) {
+func newRecord(cve nvdCVE, cpe string, now time.Time) (record, bool) {
+	published, err := time.Parse("2006-01-02T15:04:05", strings.SplitN(cve.Published, ".", 2)[0])
+	stale := err == nil && now.Sub(published) > unversionedMaxAge
 	r := record{
 		ID:       cve.ID,
 		Summary:  englishDesc(cve),
@@ -115,7 +124,7 @@ func newRecord(cve nvdCVE, cpe string) (record, bool) {
 		}
 		for _, node := range conf.Nodes {
 			for _, m := range node.CpeMatch {
-				if vr, ok := m.rangeFor(cpe); ok {
+				if vr, ok := m.rangeFor(cpe); ok && (vr != (versionRange{}) || !stale) {
 					r.Ranges = append(r.Ranges, vr)
 				}
 			}

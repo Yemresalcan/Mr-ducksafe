@@ -20,7 +20,8 @@ type ScanResult struct {
 	StartedAt   time.Time
 	Finished    time.Time
 	Apps        []scanner.InstalledApp
-	Findings    []store.Finding
+	Findings    []store.Finding    // most urgent first
+	Checked     []store.CheckedApp // matched apps and whether their lookup worked
 	Unmatched   []scanner.InstalledApp
 	Warnings    []ScanError
 	Remediation map[string]Remediation // appName → güncelleme rehberi
@@ -33,6 +34,7 @@ const (
 	StageScan    Stage = "scan"
 	StageMatch   Stage = "match"
 	StageQuery   Stage = "query"
+	StageEPSS    Stage = "epss"
 	StagePersist Stage = "persist"
 )
 
@@ -49,6 +51,18 @@ func (e ScanError) Error() string {
 		return string(e.Stage) + ": " + e.Cause.Error()
 	}
 	return string(e.Stage) + " (" + e.AppName + "): " + e.Cause.Error()
+}
+
+// Incomplete lists the matched apps whose vulnerabilities could not be looked
+// up. They must be reported: no findings does not mean they are safe.
+func (r *ScanResult) Incomplete() []store.CheckedApp {
+	var out []store.CheckedApp
+	for _, a := range r.Checked {
+		if !a.OK {
+			out = append(out, a)
+		}
+	}
+	return out
 }
 
 // CountBySeverity result.Findings'i severity'ye göre sayar.

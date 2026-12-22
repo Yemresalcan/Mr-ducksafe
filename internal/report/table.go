@@ -24,6 +24,12 @@ func filterByApp(r *scanengine.ScanResult, filter string) *scanengine.ScanResult
 		}
 	}
 	out.Findings = findings
+	out.Checked = nil
+	for _, a := range r.Checked {
+		if strings.Contains(strings.ToLower(a.Name), f) {
+			out.Checked = append(out.Checked, a)
+		}
+	}
 	return &out
 }
 
@@ -46,11 +52,15 @@ func writeTable(w io.Writer, r *scanengine.ScanResult, opts Options) error {
 		color.BlueString(i18n.T("tbl.low")), counts["low"],
 	)
 
-	if len(r.Findings) == 0 {
+	if opts.AppFilter != "" && len(r.Findings) == 0 && len(r.Checked) == 0 {
+		fmt.Fprintln(w, i18n.Tf("tbl.nosuchapp", opts.AppFilter))
+	} else if len(r.Findings) == 0 && len(r.Incomplete()) > 0 {
+		// Not clean, just unknown: explained below.
+	} else if len(r.Findings) == 0 {
 		fmt.Fprintln(w, color.GreenString(i18n.T("tbl.none")))
 	} else {
 		t := tablewriter.NewWriter(w)
-		t.Header([]string{"Sev", i18n.T("tbl.h.app"), i18n.T("tbl.h.ver"), "CVE", i18n.T("tbl.h.fix"), i18n.T("tbl.h.sum")})
+		t.Header([]string{"Sev", i18n.T("tbl.h.exploit"), i18n.T("tbl.h.app"), i18n.T("tbl.h.ver"), "CVE", i18n.T("tbl.h.fix"), i18n.T("tbl.h.sum")})
 
 		for _, f := range r.Findings {
 			summary := f.Summary
@@ -58,7 +68,7 @@ func writeTable(w io.Writer, r *scanengine.ScanResult, opts Options) error {
 				summary = summary[:67] + "..."
 			}
 			_ = t.Append([]string{
-				colorSeverity(f.Severity),
+				colorSeverity(f.Severity), exploitCell(f),
 				f.AppName, f.AppVersion, f.CVEID, f.FixedVersion, summary,
 			})
 		}
@@ -72,10 +82,22 @@ func writeTable(w io.Writer, r *scanengine.ScanResult, opts Options) error {
 		}
 	}
 
+	writeIncomplete(w, r)
 	if len(r.Warnings) > 0 {
 		fmt.Fprintln(w, i18n.Tf("tbl.warnings", len(r.Warnings)))
 	}
 	return nil
+}
+
+// exploitCell is "KEV" for exploited CVEs, otherwise the EPSS probability.
+func exploitCell(f store.Finding) string {
+	switch {
+	case f.KEVAdded != "":
+		return "KEV"
+	case f.EPSS != nil:
+		return fmt.Sprintf("%.1f%%", *f.EPSS*100)
+	}
+	return ""
 }
 
 func colorSeverity(s string) string {

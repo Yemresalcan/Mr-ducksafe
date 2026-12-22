@@ -5,9 +5,7 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
-	"github.com/yemresalcan/mr-ducksafe/internal/config"
 	"github.com/yemresalcan/mr-ducksafe/internal/i18n"
-	"github.com/yemresalcan/mr-ducksafe/internal/store"
 )
 
 var flagPruneOlderThan string
@@ -29,15 +27,7 @@ func runPrune(cmd *cobra.Command, _ []string) error {
 		return err
 	}
 
-	dbPath := flagDBPath
-	if dbPath == "" {
-		p, err := config.DBPath()
-		if err != nil {
-			return err
-		}
-		dbPath = p
-	}
-	st, err := store.OpenSQLite("file:" + dbPath)
+	st, err := openStore()
 	if err != nil {
 		return err
 	}

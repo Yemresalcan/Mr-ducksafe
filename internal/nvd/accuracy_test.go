@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -151,6 +152,8 @@ func TestQuery_SkipsRecordsThatCannotApply(t *testing.T) {
 		{"windows build", cveJSON("CVE-1", `{"vulnerable":true,"criteria":"cpe:2.3:a:google:chrome:*:*:*:*:*:windows:*:*","versionEndExcluding":"200.0.0.0"}`), 1},
 		{"unspecified version", cveJSON("CVE-1", `{"vulnerable":true,"criteria":"cpe:2.3:a:google:chrome:-:*:*:*:*:*:*:*"}`), 0},
 		{"every version", cveJSON("CVE-1", `{"vulnerable":true,"criteria":"cpe:2.3:a:google:chrome:*:*:*:*:*:*:*:*"}`), 1},
+		{"every version, very old record", strings.Replace(cveJSON("CVE-1", `{"vulnerable":true,"criteria":"cpe:2.3:a:google:chrome:*:*:*:*:*:*:*:*"}`),
+			`"id"`, `"published":"2007-07-10T19:30:00.000","id"`, 1), 0},
 		{"beta of the same version", cveJSON("CVE-1", `{"vulnerable":true,"criteria":"cpe:2.3:a:google:chrome:148.0.7778.179:beta1:*:*:*:*:*:*"}`), 0},
 	}
 	for _, tc := range cases {

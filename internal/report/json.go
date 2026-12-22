@@ -17,6 +17,7 @@ type jsonOutput struct {
 	Counts        map[string]int  `json:"countsBySeverity"`
 	Findings      []jsonFinding   `json:"findings"`
 	Unmatched     []jsonUnmatched `json:"unmatched"`
+	Incomplete    []jsonUnchecked `json:"incomplete,omitempty"` // could not be checked: result unknown
 	Warnings      []string        `json:"warnings,omitempty"`
 }
 
@@ -26,8 +27,15 @@ type jsonFinding struct {
 	CVEID        string   `json:"cveId"`
 	Severity     string   `json:"severity"`
 	FixedVersion string   `json:"fixedVersion,omitempty"`
+	KEVAdded     string   `json:"kevAdded,omitempty"` // date CISA listed it as exploited
+	EPSS         *float64 `json:"epss,omitempty"`     // exploit probability, 0..1
 	Summary      string   `json:"summary"`
 	References   []string `json:"references,omitempty"`
+}
+
+type jsonUnchecked struct {
+	Name    string `json:"name"`
+	Version string `json:"version"`
 }
 
 type jsonUnmatched struct {
@@ -50,13 +58,16 @@ func writeJSON(w io.Writer, r *scanengine.ScanResult, _ Options) error {
 			AppName: f.AppName, AppVersion: f.AppVersion,
 			CVEID: f.CVEID, Severity: f.Severity,
 			FixedVersion: f.FixedVersion, Summary: f.Summary,
-			References: f.References,
+			References: f.References, KEVAdded: f.KEVAdded, EPSS: f.EPSS,
 		})
 	}
 	for _, u := range r.Unmatched {
 		out.Unmatched = append(out.Unmatched, jsonUnmatched{
 			Name: u.Name, Version: u.Version, Publisher: u.Publisher,
 		})
+	}
+	for _, a := range r.Incomplete() {
+		out.Incomplete = append(out.Incomplete, jsonUnchecked{Name: a.Name, Version: a.Version})
 	}
 	for _, warn := range r.Warnings {
 		out.Warnings = append(out.Warnings, warn.Error())

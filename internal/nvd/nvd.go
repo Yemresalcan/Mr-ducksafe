@@ -23,6 +23,7 @@ import (
 
 const (
 	defaultEndpoint = "https://services.nvd.nist.gov/rest/json/cves/2.0"
+	cpeEndpoint     = "https://services.nvd.nist.gov/rest/json/cpes/2.0"
 	maxAttempts     = 4
 )
 
@@ -36,6 +37,7 @@ type Client struct {
 	Refresh bool
 
 	endpoint string
+	cpeURL   string
 	http     *http.Client
 	apiKey   string
 	limiter  *rate.Limiter
@@ -66,6 +68,7 @@ func NewClient() *Client {
 	}
 	return &Client{
 		endpoint: defaultEndpoint,
+		cpeURL:   cpeEndpoint,
 		http:     &http.Client{Timeout: 2 * time.Minute}, // a full page is ~13 MB
 		apiKey:   key,
 		limiter:  rate.NewLimiter(rate.Every(interval), 1),
@@ -81,6 +84,7 @@ func (c *Client) HasAPIKey() bool { return c.apiKey != "" }
 // WithEndpoint test amaçlı endpoint override.
 func (c *Client) WithEndpoint(u string) *Client {
 	c.endpoint = u
+	c.cpeURL = u
 	c.limiter = rate.NewLimiter(rate.Inf, 1) // test'te rate limit yok
 	c.backoff = time.Millisecond
 	return c
@@ -149,12 +153,16 @@ func (c *Client) load(ctx context.Context, cpe string) ([]record, error) {
 func (c *Client) download(ctx context.Context, cpe string) ([]record, error) {
 	var records []record
 	for start := 0; ; {
-		page, err := c.fetchPage(ctx, cpe, start)
+		var page nvdResponse
+		err := c.get(ctx, c.endpoint, url.Values{
+			"virtualMatchString": {cpe},
+			"startIndex":         {strconv.Itoa(start)},
+		}, &page)
 		if err != nil {
 			return nil, err
 		}
 		for _, v := range page.Vulnerabilities {
-			if r, ok := newRecord(v.CVE, cpe); ok {
+			if r, ok := newRecord(v.CVE, cpe, c.now()); ok {
 				records = append(records, r)
 			}
 		}
@@ -168,36 +176,42 @@ func (c *Client) download(ctx context.Context, cpe string) ([]record, error) {
 	}
 }
 
-// fetchPage reads one page and retries temporary failures.
-func (c *Client) fetchPage(ctx context.Context, cpe string, start int) (*nvdResponse, error) {
+// ProductExists reports whether NVD's CPE dictionary knows the product.
+func (c *Client) ProductExists(ctx context.Context, cpe string) (bool, error) {
+	var res struct {
+		TotalResults int `json:"totalResults"`
+	}
+	err := c.get(ctx, c.cpeURL, url.Values{"cpeMatchString": {cpe}, "resultsPerPage": {"1"}}, &res)
+	return res.TotalResults > 0, err
+}
+
+// get reads a JSON response into v and retries temporary failures.
+func (c *Client) get(ctx context.Context, endpoint string, q url.Values, v any) error {
 	delay := c.backoff
 	for attempt := 1; ; attempt++ {
-		page, retry, err := c.tryPage(ctx, cpe, start)
+		retry, err := c.tryGet(ctx, endpoint+"?"+q.Encode(), v)
 		if err == nil {
-			return page, nil
+			return nil
 		}
 		if !retry || attempt == maxAttempts || ctx.Err() != nil {
-			return nil, err
+			return err
 		}
 		select {
 		case <-ctx.Done():
-			return nil, ctx.Err()
+			return ctx.Err()
 		case <-time.After(delay):
 		}
 		delay *= 2
 	}
 }
 
-func (c *Client) tryPage(ctx context.Context, cpe string, start int) (page *nvdResponse, retry bool, err error) {
+func (c *Client) tryGet(ctx context.Context, address string, v any) (retry bool, err error) {
 	if err := c.limiter.Wait(ctx); err != nil {
-		return nil, false, err
+		return false, err
 	}
-	q := url.Values{}
-	q.Set("virtualMatchString", cpe)
-	q.Set("startIndex", strconv.Itoa(start))
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.endpoint+"?"+q.Encode(), nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
-		return nil, false, fmt.Errorf("request oluştur: %w", err)
+		return false, fmt.Errorf("request oluştur: %w", err)
 	}
 	req.Header.Set("User-Agent", "mr-ducksafe")
 	if c.apiKey != "" {
@@ -206,7 +220,7 @@ func (c *Client) tryPage(ctx context.Context, cpe string, start int) (page *nvdR
 
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, true, err
+		return true, err
 	}
 	defer func() { _ = resp.Body.Close() }()
 
@@ -215,11 +229,10 @@ func (c *Client) tryPage(ctx context.Context, cpe string, start int) (page *nvdR
 		// other errors (such as an invalid key) in the "message" header.
 		retry := resp.StatusCode == http.StatusForbidden ||
 			resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500
-		return nil, retry, fmt.Errorf("NVD status %d %s", resp.StatusCode, resp.Header.Get("message"))
+		return retry, fmt.Errorf("NVD status %d %s", resp.StatusCode, resp.Header.Get("message"))
 	}
-	page = &nvdResponse{}
-	if err := json.NewDecoder(resp.Body).Decode(page); err != nil {
-		return nil, true, fmt.Errorf("NVD response parse: %w", err)
+	if err := json.NewDecoder(resp.Body).Decode(v); err != nil {
+		return true, fmt.Errorf("NVD response parse: %w", err)
 	}
-	return page, false, nil
+	return false, nil
 }

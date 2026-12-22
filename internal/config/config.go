@@ -19,6 +19,15 @@ func DataDir() (string, error) {
 	return dir, nil
 }
 
+// CacheDir holds downloaded data that can be deleted at any time.
+func CacheDir() (string, error) {
+	dir, err := DataDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "cache"), nil
+}
+
 // DBPath default SQLite DB yolu.
 func DBPath() (string, error) {
 	dir, err := DataDir()
