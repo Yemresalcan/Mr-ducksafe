@@ -304,7 +304,7 @@ mr-ducksafe prune --older-than=30d
 
 ```sh
 $ mr-ducksafe version
-mr-ducksafe v0.2.0
+mr-ducksafe v0.3.0
 ```
 
 ### Global flag'ler
@@ -564,9 +564,11 @@ Bug, feature veya yeni mapping önerisi için [issue template'lerini](.github/IS
 - Kontrol edilemeyen uygulamalar gösterilir
 - `diff`, 24 saatlik önbellek, `mapping check`
 
-**v0.3 (yapılıyor)**
-- `fix`: seçilen uygulamaları winget ile günceller ve sonucu doğrular ✅
-- `card`: sonucun paylaşılabilir resmi ✅
+**v0.3 — düzelt ve göster** ✅
+- `fix`: seçilen uygulamaları winget ile günceller ve sonucu doğrular
+- `card`: sonucun paylaşılabilir resmi
+
+**v0.4 (planlanan)**
 - `watch`: yalnızca yeni bulguyu haber veren zamanlanmış tarama
 - `ignore`: bir CVE'yi gerekçe ve bitiş tarihiyle susturur
 

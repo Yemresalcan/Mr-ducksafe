@@ -304,7 +304,7 @@ mr-ducksafe prune --older-than=30d
 
 ```sh
 $ mr-ducksafe version
-mr-ducksafe v0.2.0
+mr-ducksafe v0.3.0
 ```
 
 ### Global flags
@@ -564,9 +564,11 @@ Use the [issue templates](.github/ISSUE_TEMPLATE/) to report a bug, request a fe
 - Applications that could not be checked are shown
 - `diff`, 24-hour cache, `mapping check`
 
-**v0.3 (in progress)**
-- `fix`: update selected applications through winget and verify the result ✅
-- `card`: a shareable picture of the result ✅
+**v0.3 — fix it and show it** ✅
+- `fix`: update selected applications through winget and verify the result
+- `card`: a shareable picture of the result
+
+**v0.4 (planned)**
 - `watch`: scheduled scans that notify only about new findings
 - `ignore`: silence a CVE with a reason and an end date
 
