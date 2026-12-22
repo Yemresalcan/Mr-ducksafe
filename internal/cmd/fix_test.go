@@ -37,11 +37,11 @@ func (f *fakeUpdater) Upgrade(_ context.Context, id string) error {
 func runFixWith(t *testing.T, up *fakeUpdater, interactive bool, input string, args ...string) (string, error) {
 	t.Helper()
 	color.NoColor = true
-	oldUp, oldScan, oldInter := newUpdater, fixScan, isInteractive
-	t.Cleanup(func() { newUpdater, fixScan, isInteractive = oldUp, oldScan, oldInter })
+	oldUp, oldScan, oldInter := newUpdater, scanNow, isInteractive
+	t.Cleanup(func() { newUpdater, scanNow, isInteractive = oldUp, oldScan, oldInter })
 	newUpdater = func(*cobra.Command) (updater, error) { return up, nil }
 	isInteractive = func() bool { return interactive }
-	fixScan = func(*cobra.Command) (*scanengine.ScanResult, error) {
+	scanNow = func(*cobra.Command) (*scanengine.ScanResult, error) {
 		r := &scanengine.ScanResult{Remediation: map[string]scanengine.Remediation{"Acrobat": {UpdateURL: "https://get.adobe.com/"}}}
 		add := func(name, version string, vulnerable bool, kev string) {
 			r.Checked = append(r.Checked, store.CheckedApp{Name: name, Version: version, Product: name, OK: true})

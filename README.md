@@ -151,6 +151,7 @@ mr-ducksafe scan --lang en          # this run only
 ```sh
 mr-ducksafe scan                       # guided summary
 mr-ducksafe fix                        # choose vulnerable apps to update
+mr-ducksafe card                       # share your result as a picture
 mr-ducksafe scan --details             # full CVE table
 mr-ducksafe scan --app "Chrome"        # Chrome only
 mr-ducksafe scan -o report.json --format=json  # write to file for CI/scripts
@@ -237,13 +238,13 @@ $ mr-ducksafe fix
 
 2 vulnerable applications can be updated:
 
-  1   Git          2.50.0 → 2.56.1.2   1 vulnerabilities, attackers already use some
+  1   Git          2.50.0 → 2.56.1.2   1 vulnerability, attackers already use it
   2   GitHub CLI   2.86.0 → 2.108.0    2 vulnerabilities
 
 Close the applications first. Which ones to update? (1,3 / all / Enter to cancel): 1
 
 Updating Git to 2.56.1.2...
-✓ Git updated, 1 vulnerabilities closed
+✓ Git updated, 1 vulnerability closed
 ```
 
 - Nothing is updated without your choice, and there is no flag to skip the question.
@@ -251,6 +252,18 @@ Updating Git to 2.56.1.2...
 - Afterwards the PC is scanned again: `✓` means the vulnerabilities are really gone, not just that the installer finished.
 - Applications winget cannot update are listed with their download page.
 - `--dry-run` only shows the list; `--app "Git"` limits it to one application.
+
+### `card` — share your result
+
+`mr-ducksafe card` saves a picture (`ducksafe-card.png`) with a duck that shows how your PC is doing.
+
+| Before `fix` | After `fix` |
+|---|---|
+| ![A panicking duck: 3 programs have holes that attackers already use](docs/media/card-panicked.png) | ![A relaxed duck with sunglasses: no known vulnerabilities found](docs/media/card-calm.png) |
+
+- **Safe to share:** the card contains only counts. No program names, versions or CVE numbers, and nothing is uploaded.
+- **Honest:** the duck only relaxes if every recognized program was checked and nothing was found.
+- `-o my-card.png` changes the file name.
 
 ### `diff` — see what changed
 
@@ -325,7 +338,7 @@ mr-ducksafe v0.2.0
 ## Architecture (overview)
 
 ```
-cmd/mr-ducksafe ──► internal/cmd (Cobra: scan/fix/diff/history/prune/...)
+cmd/mr-ducksafe ──► internal/cmd (Cobra: scan/fix/card/diff/history/prune/...)
                          │
                          ▼
                   internal/scanengine ──► orchestration (goroutine + semaphore)
@@ -342,6 +355,7 @@ cmd/mr-ducksafe ──► internal/cmd (Cobra: scan/fix/diff/history/prune/...)
                   internal/priority ─► known exploited → likely → severity
                   internal/fix     ──► what can be updated, did it help?
                   internal/winget  ──► list and install updates
+                  internal/card    ──► draw the shareable picture
                   internal/diff    ──► compare two scans
                   internal/report  ──► table | json | markdown | summary
                   internal/advice  ──► severity + keyword → risk text
@@ -549,6 +563,7 @@ Use the [issue templates](.github/ISSUE_TEMPLATE/) to report a bug, request a fe
 
 **v0.3 (in progress)**
 - `fix`: update selected applications through winget and verify the result ✅
+- `card`: a shareable picture of the result ✅
 - `watch`: scheduled scans that notify only about new findings
 - `ignore`: silence a CVE with a reason and an end date
 

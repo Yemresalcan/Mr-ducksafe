@@ -151,6 +151,7 @@ mr-ducksafe scan --lang tr          # sadece bu çalıştırma için
 ```sh
 mr-ducksafe scan                       # rehberli özet
 mr-ducksafe fix                        # açıklı uygulamaları seçerek güncelle
+mr-ducksafe card                       # sonucunu resim olarak paylaş
 mr-ducksafe scan --details             # tüm CVE tablosu
 mr-ducksafe scan --app "Chrome"        # sadece Chrome
 mr-ducksafe scan -o report.json --format=json  # CI/script için dosyaya yaz
@@ -237,7 +238,7 @@ $ mr-ducksafe fix
 
 Güncellenebilecek 2 açıklı uygulama:
 
-  1   Git          2.50.0 → 2.56.1.2   1 açık, bazılarını saldırganlar kullanıyor
+  1   Git          2.50.0 → 2.56.1.2   1 açık, saldırganlar kullanıyor
   2   GitHub CLI   2.86.0 → 2.108.0    2 açık
 
 Önce uygulamaları kapat. Hangileri güncellensin? (1,3 / hepsi / iptal için Enter): 1
@@ -251,6 +252,18 @@ Git güncelleniyor, yeni sürüm 2.56.1.2...
 - Ardından bilgisayar tekrar taranır: `✓` yalnızca kurulumun bittiğini değil, açığın gerçekten kapandığını gösterir.
 - winget'in güncelleyemediği uygulamalar indirme sayfasıyla listelenir.
 - `--dry-run` yalnızca listeyi gösterir; `--app "Git"` tek uygulamayla sınırlar.
+
+### `card` — sonucunu paylaş
+
+`mr-ducksafe card`, bilgisayarının durumunu gösteren ördekli bir resim (`ducksafe-card.png`) kaydeder.
+
+| `fix` öncesi | `fix` sonrası |
+|---|---|
+| ![Panikleyen ördek: 3 programda saldırganların kullandığı açık var](docs/media/card-panicked.tr.png) | ![Güneş gözlüklü rahat ördek: bilinen bir açık bulunmadı](docs/media/card-calm.tr.png) |
+
+- **Paylaşması güvenli:** kartta yalnızca sayılar vardır. Program adı, sürüm veya CVE numarası yoktur ve hiçbir yere yüklenmez.
+- **Dürüst:** ördek ancak tanınan her program kontrol edildiyse ve hiçbir açık bulunmadıysa rahatlar.
+- `-o kartim.png` dosya adını değiştirir.
 
 ### `diff` — ne değişti?
 
@@ -325,7 +338,7 @@ mr-ducksafe v0.2.0
 ## Mimari (özet)
 
 ```
-cmd/mr-ducksafe ──► internal/cmd (Cobra: scan/fix/diff/history/prune/...)
+cmd/mr-ducksafe ──► internal/cmd (Cobra: scan/fix/card/diff/history/prune/...)
                          │
                          ▼
                   internal/scanengine ──► orkestrasyon (goroutine + semaphore)
@@ -342,6 +355,7 @@ cmd/mr-ducksafe ──► internal/cmd (Cobra: scan/fix/diff/history/prune/...)
                   internal/priority ─► sömürülen → olası → severity
                   internal/fix     ──► ne güncellenebilir, işe yaradı mı?
                   internal/winget  ──► güncellemeleri listeleme ve kurma
+                  internal/card    ──► paylaşılabilir resmi çizme
                   internal/diff    ──► iki taramayı karşılaştırma
                   internal/report  ──► table | json | markdown | özet
                   internal/advice  ──► severity + keyword → risk metni
@@ -549,6 +563,7 @@ Bug, feature veya yeni mapping önerisi için [issue template'lerini](.github/IS
 
 **v0.3 (yapılıyor)**
 - `fix`: seçilen uygulamaları winget ile günceller ve sonucu doğrular ✅
+- `card`: sonucun paylaşılabilir resmi ✅
 - `watch`: yalnızca yeni bulguyu haber veren zamanlanmış tarama
 - `ignore`: bir CVE'yi gerekçe ve bitiş tarihiyle susturur
 

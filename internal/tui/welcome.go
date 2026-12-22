@@ -23,30 +23,40 @@ var glyphs = map[rune][5]string{
 	'E': {"#####", "#....", "####.", "#....", "#####"},
 }
 
-// Wordmark renders text with the bitmap font using half-block characters,
-// so each 5-pixel-high letter takes three terminal rows and looks square.
-func Wordmark(text string) []string {
-	// assemble the 5 pixel rows (plus an empty 6th so rows pair up)
+// Pixels renders text with the bitmap font, one string per pixel row; '#' is
+// a filled pixel. The sixth row is empty so that rows pair up.
+func Pixels(text string) [6]string {
 	var px [6]strings.Builder
 	for i, r := range strings.ToUpper(text) {
 		g, ok := glyphs[r]
 		if !ok {
 			g = [5]string{"...", "...", "...", "...", "..."}
 		}
-		for row := 0; row < 6; row++ {
+		for row := range px {
 			if i > 0 {
 				px[row].WriteByte('.')
 			}
-			if row < 5 {
+			if row < len(g) {
 				px[row].WriteString(g[row])
 			} else {
 				px[row].WriteString(strings.Repeat(".", len(g[0])))
 			}
 		}
 	}
+	var rows [6]string
+	for i := range px {
+		rows[i] = px[i].String()
+	}
+	return rows
+}
+
+// Wordmark renders text using half-block characters, so each 5-pixel-high
+// letter takes three terminal rows and looks square.
+func Wordmark(text string) []string {
+	px := Pixels(text)
 	lines := make([]string, 0, 3)
 	for row := 0; row < 6; row += 2 {
-		top, bot := px[row].String(), px[row+1].String()
+		top, bot := px[row], px[row+1]
 		var b strings.Builder
 		for c := 0; c < len(top); c++ {
 			switch {

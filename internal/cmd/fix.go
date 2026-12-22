@@ -35,7 +35,7 @@ var (
 	newUpdater = func(cmd *cobra.Command) (updater, error) {
 		return winget.New(cmd.InOrStdin(), cmd.OutOrStdout(), cmd.ErrOrStderr())
 	}
-	fixScan = func(cmd *cobra.Command) (*scanengine.ScanResult, error) {
+	scanNow = func(cmd *cobra.Command) (*scanengine.ScanResult, error) {
 		st, err := openStore()
 		if err != nil {
 			return nil, err
@@ -71,7 +71,7 @@ func runFix(cmd *cobra.Command, _ []string) error {
 		return err
 	}
 
-	before, err := fixScan(cmd)
+	before, err := scanNow(cmd)
 	if err != nil {
 		return fmt.Errorf("%s %w", i18n.T("scan.failed"), err)
 	}
@@ -93,7 +93,7 @@ func runFix(cmd *cobra.Command, _ []string) error {
 	}
 	writeFixPlan(out, ready, manual)
 	if n := len(before.Incomplete()); n > 0 {
-		fmt.Fprintf(out, "%s\n\n", color.YellowString("%s", i18n.Tf("fix.incomplete", n)))
+		fmt.Fprintf(out, "%s\n\n", color.YellowString("%s", i18n.Tn("fix.incomplete", n)))
 	}
 	if len(ready) == 0 {
 		return nil
@@ -125,7 +125,7 @@ func runFix(cmd *cobra.Command, _ []string) error {
 	after := before
 	if len(failed) < len(chosen) {
 		fmt.Fprintln(out)
-		if after, err = fixScan(cmd); err != nil {
+		if after, err = scanNow(cmd); err != nil {
 			return fmt.Errorf(i18n.T("fix.rescan"), err)
 		}
 	}
@@ -148,7 +148,7 @@ func writeFixPlan(w io.Writer, ready, manual []fix.Item) {
 		return
 	}
 	if len(ready) > 0 {
-		fmt.Fprintf(w, "%s\n\n", color.New(color.Bold).Sprint(i18n.Tf("fix.ready", len(ready))))
+		fmt.Fprintf(w, "%s\n\n", color.New(color.Bold).Sprint(i18n.Tn("fix.ready", len(ready))))
 		tw := tabwriter.NewWriter(w, 0, 0, 3, ' ', 0)
 		for i, it := range ready {
 			fmt.Fprintf(tw, "  %d\t%s\t%s → %s\t%s\n", i+1, it.Name, it.Upgrade.Installed, it.Upgrade.Available, why(it))
@@ -171,9 +171,9 @@ func writeFixPlan(w io.Writer, ready, manual []fix.Item) {
 func why(it fix.Item) string {
 	switch priority.Level(it.Findings[0]) {
 	case "exploited":
-		return i18n.Tf("fix.why.exploited", len(it.Findings))
+		return i18n.Tn("fix.why.exploited", len(it.Findings))
 	case "likely":
-		return i18n.Tf("fix.why.likely", len(it.Findings))
+		return i18n.Tn("fix.why.likely", len(it.Findings))
 	}
 	critical := 0
 	for _, f := range it.Findings {
@@ -182,9 +182,9 @@ func why(it fix.Item) string {
 		}
 	}
 	if critical > 0 {
-		return i18n.Tf("fix.why.critical", len(it.Findings), critical)
+		return i18n.Tn("fix.why.critical", len(it.Findings), critical)
 	}
-	return i18n.Tf("fix.why.other", len(it.Findings))
+	return i18n.Tn("fix.why.other", len(it.Findings))
 }
 
 // askWhich returns the chosen indexes; none means cancel.
@@ -245,7 +245,7 @@ func writeOutcome(w io.Writer, it fix.Item, failure error, before, after *scanen
 	case !o.Verified:
 		fmt.Fprintln(w, warn, i18n.Tf("fix.unverified", it.Name))
 	case o.Open == 0:
-		fmt.Fprintln(w, good, i18n.Tf("fix.done", it.Name, o.Closed))
+		fmt.Fprintln(w, good, i18n.Tn("fix.done", o.Closed, it.Name))
 		return true
 	case o.Version == it.Version:
 		fmt.Fprintln(w, warn, i18n.Tf("fix.sameversion", it.Name, o.Version))
