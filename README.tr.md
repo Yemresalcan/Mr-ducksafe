@@ -245,17 +245,20 @@ Güncellenebilecek 2 açıklı uygulama:
 
 Git güncelleniyor, yeni sürüm 2.56.1.2...
 ✓ Git güncellendi, 1 açık kapandı
+
+Kaydedildi: C:\Users\sen\ducksafe-card.png
 ```
 
 - Sen seçmeden hiçbir şey güncellenmez; soruyu atlatan bir seçenek de yoktur.
 - Güncellemeyi [winget](https://learn.microsoft.com/windows/package-manager/winget/) kurar; lisans koşullarını ve yönetici iznini kendisi sorar.
 - Ardından bilgisayar tekrar taranır: `✓` yalnızca kurulumun bittiğini değil, açığın gerçekten kapandığını gösterir.
 - winget'in güncelleyemediği uygulamalar indirme sayfasıyla listelenir.
+- Sonunda [sonuç kartı](#card--sonucunu-paylaş) kaydedilip açılır; `--no-card` bunu kapatır.
 - `--dry-run` yalnızca listeyi gösterir; `--app "Git"` tek uygulamayla sınırlar.
 
 ### `card` — sonucunu paylaş
 
-`mr-ducksafe card`, bilgisayarının durumunu gösteren ördekli bir resim (`ducksafe-card.png`) kaydeder.
+`mr-ducksafe card`, bilgisayarının durumunu gösteren ördekli bir resmi (`ducksafe-card.png`) bulunduğun klasöre kaydedip açar. `fix`, güncelleme sonrası bunu kendisi yapar.
 
 | `fix` öncesi | `fix` sonrası |
 |---|---|

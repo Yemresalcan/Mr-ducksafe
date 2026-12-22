@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -18,6 +20,8 @@ import (
 type fakeUpdater struct {
 	errs map[string]error
 	ran  []string
+
+	opened []string // files shown to the user
 }
 
 func (f *fakeUpdater) Upgrades(context.Context) ([]winget.Upgrade, error) {
@@ -37,8 +41,10 @@ func (f *fakeUpdater) Upgrade(_ context.Context, id string) error {
 func runFixWith(t *testing.T, up *fakeUpdater, interactive bool, input string, args ...string) (string, error) {
 	t.Helper()
 	color.NoColor = true
-	oldUp, oldScan, oldInter := newUpdater, scanNow, isInteractive
-	t.Cleanup(func() { newUpdater, scanNow, isInteractive = oldUp, oldScan, oldInter })
+	t.Chdir(t.TempDir()) // the card is saved in the current folder
+	oldUp, oldScan, oldInter, oldOpen := newUpdater, scanNow, isInteractive, openFile
+	t.Cleanup(func() { newUpdater, scanNow, isInteractive, openFile = oldUp, oldScan, oldInter, oldOpen })
+	openFile = func(path string) error { up.opened = append(up.opened, filepath.Base(path)); return nil }
 	newUpdater = func(*cobra.Command) (updater, error) { return up, nil }
 	isInteractive = func() bool { return interactive }
 	scanNow = func(*cobra.Command) (*scanengine.ScanResult, error) {
@@ -83,7 +89,13 @@ func TestFix_UpdatesOnlyTheChosenAppAndVerifies(t *testing.T) {
 	if !slices.Equal(up.ran, []string{"Git.Git"}) {
 		t.Errorf("updated %v", up.ran)
 	}
-	wantAll(t, out, "2.50.0 → 2.56.1", "attackers", "Acrobat 20", "https://get.adobe.com/", "✓ Git", "mr-ducksafe card")
+	wantAll(t, out, "2.50.0 → 2.56.1", "attackers", "Acrobat 20", "https://get.adobe.com/", "✓ Git", "nervous")
+	if !slices.Equal(up.opened, []string{defaultCard}) {
+		t.Errorf("opened %v", up.opened)
+	}
+	if _, err := os.Stat(defaultCard); err != nil {
+		t.Error(err)
+	}
 	if strings.Contains(out, "Not vulnerable") {
 		t.Errorf("offered an app without vulnerabilities:\n%s", out)
 	}
@@ -104,6 +116,9 @@ func TestFix_NothingHappensWithoutAChoice(t *testing.T) {
 	} {
 		up := &fakeUpdater{}
 		out, err := runFixWith(t, up, tc.interactive, tc.input, tc.args...)
+		if len(up.opened) != 0 {
+			t.Errorf("%s: opened %v", name, up.opened)
+		}
 		if len(up.ran) != 0 {
 			t.Errorf("%s: updated %v", name, up.ran)
 		}
@@ -126,6 +141,21 @@ func TestFix_ReportsFailuresAndUpdatesThatDidNotHelp(t *testing.T) {
 	wantAll(t, out, "✗ Git", "running", "! Node.js", "still 22.1")
 	if strings.Contains(out, "✓") {
 		t.Errorf("claimed success:\n%s", out)
+	}
+}
+
+func TestFix_NoCard(t *testing.T) {
+	failing := &fakeUpdater{errs: map[string]error{"Git.Git": errors.New("boom")}}
+	for name, tc := range map[string]struct {
+		up   *fakeUpdater
+		args []string
+	}{
+		"flag":             {&fakeUpdater{}, []string{"--no-card"}},
+		"nothing was done": {failing, nil},
+	} {
+		if out, _ := runFixWith(t, tc.up, true, "1\n", tc.args...); len(tc.up.opened) != 0 {
+			t.Errorf("%s: opened %v\n%s", name, tc.up.opened, out)
+		}
 	}
 }
 

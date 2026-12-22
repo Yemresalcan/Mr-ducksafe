@@ -12,10 +12,15 @@ import (
 	"github.com/yemresalcan/mr-ducksafe/internal/store"
 )
 
+var openedCard string
+
 func runCardWith(t *testing.T, r *scanengine.ScanResult, path string) (string, error) {
 	t.Helper()
-	old := scanNow
-	t.Cleanup(func() { scanNow = old })
+	old, oldOpen, oldInter := scanNow, openFile, isInteractive
+	t.Cleanup(func() { scanNow, openFile, isInteractive = old, oldOpen, oldInter })
+	openedCard = ""
+	openFile = func(path string) error { openedCard = path; return nil }
+	isInteractive = func() bool { return true }
 	scanNow = func(*cobra.Command) (*scanengine.ScanResult, error) { return r, nil }
 	root := NewRootCmd()
 	var out bytes.Buffer
@@ -35,6 +40,9 @@ func TestCard_SavesThePictureWithoutNamingPrograms(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if openedCard != path {
+		t.Errorf("opened %q", openedCard)
+	}
 	wantAll(t, out, "panicking", "1 program has", "mr-ducksafe fix")
 	png, err := os.ReadFile(path) //nolint:gosec // G304: test file
 	if err != nil || !bytes.HasPrefix(png, []byte("\x89PNG")) {
@@ -44,6 +52,14 @@ func TestCard_SavesThePictureWithoutNamingPrograms(t *testing.T) {
 		if strings.Contains(out, private) || bytes.Contains(png, []byte(private)) {
 			t.Errorf("leaked %q", private)
 		}
+	}
+}
+
+// Opening "card.bat" would run it.
+func TestCard_OnlyOpensPictures(t *testing.T) {
+	r := &scanengine.ScanResult{Checked: []store.CheckedApp{{Name: "A", OK: true}}}
+	if _, err := runCardWith(t, r, filepath.Join(t.TempDir(), "card.bat")); err != nil || openedCard != "" {
+		t.Errorf("opened %q, err %v", openedCard, err)
 	}
 }
 

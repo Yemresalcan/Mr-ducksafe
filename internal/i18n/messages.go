@@ -75,8 +75,8 @@ var messages = map[string]msg{
 	// ---- fix --------------------------------------------------------------
 	"fix.short": {EN: "Update vulnerable applications you choose, with winget", TR: "Seçtiğin açıklı uygulamaları winget ile güncelle"},
 	"fix.long": {
-		EN: "Scans, lists the vulnerable applications that have an update, asks which ones to update, installs them with winget and scans again to check that the vulnerabilities are gone. Nothing is updated without your choice.",
-		TR: "Tarar, güncellemesi olan açıklı uygulamaları listeler, hangilerini istediğini sorar, winget ile günceller ve açıkların kapandığını görmek için tekrar tarar. Sen seçmeden hiçbir şey güncellenmez.",
+		EN: "Scans, lists the vulnerable applications that have an update, asks which ones to update, installs them with winget and scans again to check that the vulnerabilities are gone. Then it saves and opens the result card (see mr-ducksafe card). Nothing is updated without your choice.",
+		TR: "Tarar, güncellemesi olan açıklı uygulamaları listeler, hangilerini istediğini sorar, winget ile günceller ve açıkların kapandığını görmek için tekrar tarar. Ardından sonuç kartını kaydedip açar (bkz. mr-ducksafe card). Sen seçmeden hiçbir şey güncellenmez.",
 	},
 	"flag.dryrun":           {EN: "only show what could be updated", TR: "yalnızca nelerin güncellenebileceğini göster"},
 	"fix.noninteractive":    {EN: "fix asks before it updates anything, so it needs a terminal; use --dry-run to only list the updates", TR: "fix güncellemeden önce sorar, bu yüzden bir terminal gerekir; yalnızca listelemek için --dry-run kullan"},
@@ -108,7 +108,7 @@ var messages = map[string]msg{
 	"fix.sameversion":       {EN: "%s is still %s; restart the application or the PC, then scan again", TR: "%s hâlâ %s sürümünde; uygulamayı veya bilgisayarı yeniden başlatıp tekrar tara"},
 	"fix.unverified":        {EN: "%s: the update ran, but the result could not be checked", TR: "%s: güncelleme çalıştı ama sonucu kontrol edilemedi"},
 	"fix.failed":            {EN: "%s was not updated: %s", TR: "%s güncellenemedi: %s"},
-	"fix.card":              {EN: "Share the result as a picture: mr-ducksafe card", TR: "Sonucu resim olarak paylaş: mr-ducksafe card"},
+	"flag.nocard":           {EN: "do not draw the result card afterwards", TR: "güncelleme sonrası sonuç kartını oluşturma"},
 	"fix.problems":          {EN: "%d of the chosen applications still need attention", TR: "seçilen uygulamalardan %d tanesi hâlâ ilgi bekliyor"},
 	"fix.err.inuse":         {EN: "it is running; close it and try again", TR: "uygulama çalışıyor; kapatıp tekrar dene"},
 	"fix.err.busy":          {EN: "another installation is in progress; try again later", TR: "başka bir kurulum sürüyor; sonra tekrar dene"},

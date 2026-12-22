@@ -12,6 +12,7 @@ import (
 
 	"github.com/fatih/color"
 	"github.com/spf13/cobra"
+	"github.com/yemresalcan/mr-ducksafe/internal/card"
 	"github.com/yemresalcan/mr-ducksafe/internal/fix"
 	"github.com/yemresalcan/mr-ducksafe/internal/i18n"
 	"github.com/yemresalcan/mr-ducksafe/internal/priority"
@@ -23,6 +24,7 @@ import (
 var (
 	flagFixApp    string
 	flagFixDryRun bool
+	flagFixNoCard bool
 )
 
 type updater interface {
@@ -56,6 +58,7 @@ func NewFixCmd() *cobra.Command {
 	}
 	c.Flags().StringVar(&flagFixApp, "app", "", i18n.T("flag.app"))
 	c.Flags().BoolVar(&flagFixDryRun, "dry-run", false, i18n.T("flag.dryrun"))
+	c.Flags().BoolVar(&flagFixNoCard, "no-card", false, i18n.T("flag.nocard"))
 	return c
 }
 
@@ -136,10 +139,16 @@ func runFix(cmd *cobra.Command, _ []string) error {
 			problems++
 		}
 	}
+	if len(failed) < len(chosen) && !flagFixNoCard {
+		fmt.Fprintln(out)
+		// The updates are done; a card that cannot be saved is no failure.
+		if err := saveCard(out, card.FromScan(after), defaultCard); err != nil {
+			fmt.Fprintln(cmd.ErrOrStderr(), err)
+		}
+	}
 	if problems > 0 {
 		return errors.New(i18n.Tf("fix.problems", problems))
 	}
-	fmt.Fprintf(out, "\n%s\n", i18n.T("fix.card"))
 	return nil
 }
 

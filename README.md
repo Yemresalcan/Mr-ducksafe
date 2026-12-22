@@ -245,17 +245,20 @@ Close the applications first. Which ones to update? (1,3 / all / Enter to cancel
 
 Updating Git to 2.56.1.2...
 ✓ Git updated, 1 vulnerability closed
+
+Saved: C:\Users\you\ducksafe-card.png
 ```
 
 - Nothing is updated without your choice, and there is no flag to skip the question.
 - Updates are installed by [winget](https://learn.microsoft.com/windows/package-manager/winget/), which shows license terms and asks for administrator rights itself.
 - Afterwards the PC is scanned again: `✓` means the vulnerabilities are really gone, not just that the installer finished.
 - Applications winget cannot update are listed with their download page.
+- The [result card](#card--share-your-result) is saved and opened at the end; `--no-card` turns this off.
 - `--dry-run` only shows the list; `--app "Git"` limits it to one application.
 
 ### `card` — share your result
 
-`mr-ducksafe card` saves a picture (`ducksafe-card.png`) with a duck that shows how your PC is doing.
+`mr-ducksafe card` saves and opens a picture (`ducksafe-card.png`, in the current folder) with a duck that shows how your PC is doing. `fix` does this by itself after an update.
 
 | Before `fix` | After `fix` |
 |---|---|
