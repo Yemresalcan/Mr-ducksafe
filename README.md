@@ -18,7 +18,7 @@ Not 500+ CVEs → ~10 action items. Risk in plain language, fix in one command.
 
 <br>
 
-<img src="docs/demo.gif" alt="mr-ducksafe live demo — scan / --app / history / --fail-on" width="960">
+<img src="docs/demo.gif" alt="Demo: scan finds three vulnerable apps, fix updates them, and a relaxed duck card appears" width="960">
 
 </div>
 
@@ -28,7 +28,7 @@ Not 500+ CVEs → ~10 action items. Risk in plain language, fix in one command.
 
 <a href="https://youtu.be/khb8hNfTLYg"><img src="docs/media/thumbnail.png" alt="mr-ducksafe promo video — hundreds of CVEs → a few actions" width="720"></a>
 
-- ▶️ **YouTube (1:59):** [https://youtu.be/khb8hNfTLYg](https://youtu.be/khb8hNfTLYg) — the problem, how it works, live demo, CI usage, privacy
+- ▶️ **YouTube (1:59):** [https://youtu.be/khb8hNfTLYg](https://youtu.be/khb8hNfTLYg) — the problem, how it works, live demo, CI usage, privacy (recorded with v0.1, before `fix` and `card`)
 - 📱 **Shorts (0:36, vertical):** [docs/media/mr-ducksafe-short.mp4](docs/media/mr-ducksafe-short.mp4)
 
 Both videos are narrated in English. They and the thumbnail are generated in code from the scan output in `scripts/demo/` — see [Regenerating the promo material](#regenerating-the-promo-material).
@@ -512,6 +512,12 @@ goreleaser release --snapshot --clean
 ```
 
 ### Regenerating the promo material
+
+The demo at the top is drawn from the program's own output on an example PC, so run this after changing any text that `scan`, `fix` or `card` prints (requires Go, Python 3.10+, Pillow, ffmpeg):
+
+```sh
+python scripts/demo/render_gif.py                   # GIFs + website videos, English and Turkish
+```
 
 The README thumbnail and the videos under `docs/media/` are generated in code (requires Python 3.10+, Pillow, numpy, ffmpeg):
 
