@@ -265,7 +265,7 @@ mr-ducksafe prune --older-than=30d
 
 ```sh
 $ mr-ducksafe version
-mr-ducksafe v0.1.0
+mr-ducksafe v0.2.0
 ```
 
 ### Global flags
