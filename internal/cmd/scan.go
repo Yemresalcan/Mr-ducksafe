@@ -16,6 +16,7 @@ import (
 	"github.com/yemresalcan/mr-ducksafe/internal/report"
 	"github.com/yemresalcan/mr-ducksafe/internal/scanengine"
 	"github.com/yemresalcan/mr-ducksafe/internal/scanner"
+	"github.com/yemresalcan/mr-ducksafe/internal/store"
 	"github.com/yemresalcan/mr-ducksafe/internal/tui"
 	"github.com/yemresalcan/mr-ducksafe/internal/vuln"
 )
@@ -54,54 +55,14 @@ func runScan(cmd *cobra.Command, _ []string) error {
 	if _, ok := failRank[flagScanFailOn]; !ok && flagScanFailOn != "" {
 		return fmt.Errorf(i18n.T("scan.err.failon"), flagScanFailOn)
 	}
-	ctx := cmd.Context()
-	if ctx == nil {
-		ctx = context.Background()
-	}
-
 	st, err := openStore()
 	if err != nil {
 		return err
 	}
 	defer st.Close()
 
-	sc, err := scanner.New()
-	if err != nil {
-		return err
-	}
-	m, err := matcher.NewDefaultMatcher()
-	if err != nil {
-		return err
-	}
 	stderr := cmd.ErrOrStderr()
-	tty := tui.IsTTY(os.Stderr)
-	if tty {
-		if !welcomed {
-			fmt.Fprint(stderr, tui.Banner(Version))
-		}
-	}
-
-	cacheDir, err := config.CacheDir()
-	if err != nil {
-		return err
-	}
-	nvdClient := nvd.NewClient().WithCache(cacheDir)
-	nvdClient.Refresh = flagScanRefresh
-	if !nvdClient.HasAPIKey() {
-		fmt.Fprintln(stderr,
-			i18n.T("scan.tip.nokey"))
-		fmt.Fprintln(stderr,
-			i18n.T("scan.tip.getkey"))
-	}
-	vulnClient := vuln.NewCachedClient(nvdClient)
-
-	eng := scanengine.New(sc, m, vulnClient, st)
-	if !flagScanNoEPSS {
-		scores := epss.NewClient(cacheDir)
-		scores.Refresh = flagScanRefresh
-		eng.EPSS = scores
-	}
-	result, err := runWithProgress(ctx, eng, stderr, tty)
+	result, err := scanApps(cmd, st, flagScanRefresh, flagScanNoEPSS)
 	if err != nil {
 		fmt.Fprintln(stderr, i18n.T("scan.failed"), err)
 		exitFunc(2)
@@ -134,6 +95,43 @@ func runScan(cmd *cobra.Command, _ []string) error {
 		exitFunc(2)
 	}
 	return nil
+}
+
+// scanApps runs one full scan and stores it in st.
+func scanApps(cmd *cobra.Command, st store.Store, refresh, noEPSS bool) (*scanengine.ScanResult, error) {
+	ctx := cmd.Context()
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	sc, err := scanner.New()
+	if err != nil {
+		return nil, err
+	}
+	m, err := matcher.NewDefaultMatcher()
+	if err != nil {
+		return nil, err
+	}
+	cacheDir, err := config.CacheDir()
+	if err != nil {
+		return nil, err
+	}
+	stderr := cmd.ErrOrStderr()
+	tty := tui.IsTTY(os.Stderr)
+	showBanner(stderr, tty)
+
+	nvdClient := nvd.NewClient().WithCache(cacheDir)
+	nvdClient.Refresh = refresh
+	if !nvdClient.HasAPIKey() {
+		fmt.Fprintln(stderr, i18n.T("scan.tip.nokey"))
+		fmt.Fprintln(stderr, i18n.T("scan.tip.getkey"))
+	}
+	eng := scanengine.New(sc, m, vuln.NewCachedClient(nvdClient), st)
+	if !noEPSS {
+		scores := epss.NewClient(cacheDir)
+		scores.Refresh = refresh
+		eng.EPSS = scores
+	}
+	return runWithProgress(ctx, eng, stderr, tty)
 }
 
 // runWithProgress engine.Run'ı bir progress channel ile çalıştırır ve

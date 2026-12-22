@@ -57,6 +57,15 @@ func T(key string) string {
 	return m[EN]
 }
 
+// Tn is Tf for a message that starts with a count. English uses the ".one"
+// variant for 1; Turkish nouns do not change after a number.
+func Tn(key string, n int, args ...any) string {
+	if _, ok := messages[key+".one"]; ok && n == 1 {
+		key += ".one"
+	}
+	return Tf(key, append([]any{n}, args...)...)
+}
+
 // Tf is T followed by fmt.Sprintf.
 func Tf(key string, args ...any) string {
 	return fmt.Sprintf(T(key), args...)

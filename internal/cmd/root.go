@@ -23,7 +23,7 @@ func NewRootCmd() *cobra.Command {
 		Short:         i18n.T("root.short"),
 		Long:          i18n.T("root.long"),
 		SilenceUsage:  true,
-		SilenceErrors: false,
+		SilenceErrors: true, // Execute prints them, translated
 		PersistentPreRunE: func(_ *cobra.Command, _ []string) error {
 			if flagNoColor {
 				color.NoColor = true
@@ -43,6 +43,8 @@ func NewRootCmd() *cobra.Command {
 
 	root.AddCommand(NewVersionCmd())
 	root.AddCommand(NewScanCmd())
+	root.AddCommand(NewFixCmd())
+	root.AddCommand(NewCardCmd())
 	root.AddCommand(NewPruneCmd())
 	root.AddCommand(NewHistoryCmd())
 	root.AddCommand(NewDiffCmd())

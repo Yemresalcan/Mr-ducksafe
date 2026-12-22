@@ -150,6 +150,8 @@ mr-ducksafe scan --lang en          # this run only
 
 ```sh
 mr-ducksafe scan                       # guided summary
+mr-ducksafe fix                        # choose vulnerable apps to update
+mr-ducksafe card                       # share your result as a picture
 mr-ducksafe scan --details             # full CVE table
 mr-ducksafe scan --app "Chrome"        # Chrome only
 mr-ducksafe scan -o report.json --format=json  # write to file for CI/scripts
@@ -229,6 +231,43 @@ ID  Date                 Status   Time  Findings
 10  2026-06-01 18:02:11  failed   4s    -
 ```
 
+### `fix` — update what is vulnerable
+
+```
+$ mr-ducksafe fix
+
+2 vulnerable applications can be updated:
+
+  1   Git          2.50.0 → 2.56.1.2   1 vulnerability, attackers already use it
+  2   GitHub CLI   2.86.0 → 2.108.0    2 vulnerabilities
+
+Close the applications first. Which ones to update? (1,3 / all / Enter to cancel): 1
+
+Updating Git to 2.56.1.2...
+✓ Git updated, 1 vulnerability closed
+
+Saved: C:\Users\you\ducksafe-card.png
+```
+
+- Nothing is updated without your choice, and there is no flag to skip the question.
+- Updates are installed by [winget](https://learn.microsoft.com/windows/package-manager/winget/), which shows license terms and asks for administrator rights itself.
+- Afterwards the PC is scanned again: `✓` means the vulnerabilities are really gone, not just that the installer finished.
+- Applications winget cannot update are listed with their download page.
+- The [result card](#card--share-your-result) is saved and opened at the end; `--no-card` turns this off.
+- `--dry-run` only shows the list; `--app "Git"` limits it to one application.
+
+### `card` — share your result
+
+`mr-ducksafe card` saves and opens a picture (`ducksafe-card.png`, in the current folder) with a duck that shows how your PC is doing. `fix` does this by itself after an update.
+
+| Before `fix` | After `fix` |
+|---|---|
+| ![A panicking duck: 3 programs have holes that attackers already use](docs/media/card-panicked.png) | ![A relaxed duck with sunglasses: no known vulnerabilities found](docs/media/card-calm.png) |
+
+- **Safe to share:** the card contains only counts. No program names, versions or CVE numbers, and nothing is uploaded.
+- **Honest:** the duck only relaxes if every recognized program was checked and nothing was found.
+- `-o my-card.png` changes the file name.
+
 ### `diff` — see what changed
 
 ```
@@ -302,7 +341,7 @@ mr-ducksafe v0.2.0
 ## Architecture (overview)
 
 ```
-cmd/mr-ducksafe ──► internal/cmd (Cobra: scan/diff/history/prune/...)
+cmd/mr-ducksafe ──► internal/cmd (Cobra: scan/fix/card/diff/history/prune/...)
                          │
                          ▼
                   internal/scanengine ──► orchestration (goroutine + semaphore)
@@ -317,6 +356,9 @@ cmd/mr-ducksafe ──► internal/cmd (Cobra: scan/diff/history/prune/...)
 
                   internal/epss    ──► exploit probability scores
                   internal/priority ─► known exploited → likely → severity
+                  internal/fix     ──► what can be updated, did it help?
+                  internal/winget  ──► list and install updates
+                  internal/card    ──► draw the shareable picture
                   internal/diff    ──► compare two scans
                   internal/report  ──► table | json | markdown | summary
                   internal/advice  ──► severity + keyword → risk text
@@ -422,7 +464,7 @@ Without `NVD_API_KEY`, NVD allows only 5 requests per 30 seconds. A free key mak
 It probably could not be matched. Check with `mr-ducksafe scan --show-unmatched`; if it is listed there, open a mapping PR or a [new mapping issue](.github/ISSUE_TEMPLATE/new_mapping.yml).
 
 **The "Fix" line says "Update the application to the latest version" instead of a `winget` command.**
-That application's mapping has no `winget_id` yet. When it does, you can update with one command.
+That application's mapping has no `winget_id` yet. Try `mr-ducksafe fix`: it asks winget directly and does not need one.
 
 **Why are Microsoft Office, Java, Slack or OBS Studio not supported?**
 NVD either has no entry for them or describes their versions in a way that cannot be compared with the installed one (Office is just "2019"). Reporting them as clean would be wrong, so they are listed as unmatched.
@@ -522,8 +564,9 @@ Use the [issue templates](.github/ISSUE_TEMPLATE/) to report a bug, request a fe
 - Applications that could not be checked are shown
 - `diff`, 24-hour cache, `mapping check`
 
-**v0.3 (planned)**
-- `fix`: update selected applications through winget and verify the result
+**v0.3 (in progress)**
+- `fix`: update selected applications through winget and verify the result ✅
+- `card`: a shareable picture of the result ✅
 - `watch`: scheduled scans that notify only about new findings
 - `ignore`: silence a CVE with a reason and an end date
 
