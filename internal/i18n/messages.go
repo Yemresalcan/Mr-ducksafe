@@ -108,6 +108,7 @@ var messages = map[string]msg{
 	"fix.sameversion":       {EN: "%s is still %s; restart the application or the PC, then scan again", TR: "%s hâlâ %s sürümünde; uygulamayı veya bilgisayarı yeniden başlatıp tekrar tara"},
 	"fix.unverified":        {EN: "%s: the update ran, but the result could not be checked", TR: "%s: güncelleme çalıştı ama sonucu kontrol edilemedi"},
 	"fix.failed":            {EN: "%s was not updated: %s", TR: "%s güncellenemedi: %s"},
+	"fix.card":              {EN: "Share the result as a picture: mr-ducksafe card", TR: "Sonucu resim olarak paylaş: mr-ducksafe card"},
 	"fix.problems":          {EN: "%d of the chosen applications still need attention", TR: "seçilen uygulamalardan %d tanesi hâlâ ilgi bekliyor"},
 	"fix.err.inuse":         {EN: "it is running; close it and try again", TR: "uygulama çalışıyor; kapatıp tekrar dene"},
 	"fix.err.busy":          {EN: "another installation is in progress; try again later", TR: "başka bir kurulum sürüyor; sonra tekrar dene"},

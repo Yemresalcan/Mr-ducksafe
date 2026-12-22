@@ -139,6 +139,7 @@ func runFix(cmd *cobra.Command, _ []string) error {
 	if problems > 0 {
 		return errors.New(i18n.Tf("fix.problems", problems))
 	}
+	fmt.Fprintf(out, "\n%s\n", i18n.T("fix.card"))
 	return nil
 }
 

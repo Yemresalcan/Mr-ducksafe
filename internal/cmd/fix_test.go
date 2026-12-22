@@ -83,7 +83,7 @@ func TestFix_UpdatesOnlyTheChosenAppAndVerifies(t *testing.T) {
 	if !slices.Equal(up.ran, []string{"Git.Git"}) {
 		t.Errorf("updated %v", up.ran)
 	}
-	wantAll(t, out, "2.50.0 → 2.56.1", "attackers", "Acrobat 20", "https://get.adobe.com/", "✓ Git")
+	wantAll(t, out, "2.50.0 → 2.56.1", "attackers", "Acrobat 20", "https://get.adobe.com/", "✓ Git", "mr-ducksafe card")
 	if strings.Contains(out, "Not vulnerable") {
 		t.Errorf("offered an app without vulnerabilities:\n%s", out)
 	}
