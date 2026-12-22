@@ -78,7 +78,6 @@ mappings:
       type: cpe
       value: "cpe:2.3:a:nodejs:node.js"
     version_normalize: "semver"
-    winget_id: "OpenJS.NodeJS"
     update_url: "https://nodejs.org/"
 
   - registry_name: "Git"

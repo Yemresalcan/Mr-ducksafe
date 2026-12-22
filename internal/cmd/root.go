@@ -43,6 +43,7 @@ func NewRootCmd() *cobra.Command {
 
 	root.AddCommand(NewVersionCmd())
 	root.AddCommand(NewScanCmd())
+	root.AddCommand(NewFixCmd())
 	root.AddCommand(NewPruneCmd())
 	root.AddCommand(NewHistoryCmd())
 	root.AddCommand(NewDiffCmd())
